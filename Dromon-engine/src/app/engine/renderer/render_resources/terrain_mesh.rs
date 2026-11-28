@@ -131,10 +131,11 @@ impl MeshData {
         self.vertices.is_empty() || self.indices.is_empty()
     }
 
-    /// Empreinte RAM approximative, pour le budget du cache.
+    /// Empreinte RAM approximative, pour le budget du cache. La **capacité** et non la
+    /// longueur : c'est ce qui est réellement alloué.
     pub fn byte_size(&self) -> usize {
-        std::mem::size_of_val(self.vertices.as_slice())
-            + std::mem::size_of_val(self.indices.as_slice())
+        self.vertices.capacity() * size_of::<TerrainVertex>()
+            + self.indices.capacity() * size_of::<u32>()
     }
 }
 

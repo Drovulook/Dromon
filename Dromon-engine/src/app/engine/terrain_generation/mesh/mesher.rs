@@ -242,6 +242,10 @@ pub fn mesh_chunk(terrain: &TerrainSnapshot, lod: u8, coord: IVec2) -> MeshData 
         }
     }
 
+    // Le remplissage par doublements laisse jusqu'à ×2 de capacité inutilisée, gardée
+    // ensuite par le cache des meshes : on la rend.
+    vertices.shrink_to_fit();
+    indices.shrink_to_fit();
     MeshData {
         vertices,
         indices,
