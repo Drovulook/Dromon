@@ -97,8 +97,8 @@ impl ConfigFile for MaterialRulesConfig {
         ensure!(self.outcrop.edge > 0.0, "outcrop.edge doit être > 0");
         let sh = &self.shore;
         ensure!(
-            sh.beach_blend > 0.0 && sh.mud_blend > 0.0,
-            "shore : beach_blend et mud_blend doivent être > 0"
+            sh.beach_blend > 0.0 && sh.mud_blend > 0.0 && sh.beach_height_blend > 0.0,
+            "shore : beach_blend, beach_height_blend et mud_blend doivent être > 0"
         );
         let p = &self.dirt_patches;
         ensure!(
@@ -271,6 +271,11 @@ pub struct ShoreParams {
     pub beach_blend: f64,
     /// Amplitude du jitter de la largeur des plages.
     pub beach_jitter: f64,
+    /// Altitude (au-dessus de la mer) où s'efface le sable des plages : pas de plage
+    /// au sommet d'une falaise côtière.
+    pub beach_max_height: f64,
+    /// Largeur (en altitude) de cette transition.
+    pub beach_height_blend: f64,
     /// Profondeur sous la mer de la frontière sable → vase.
     pub mud_depth: f64,
     /// Largeur de la transition sable → vase.
@@ -285,6 +290,8 @@ impl Default for ShoreParams {
             beach_width: 80.0,
             beach_blend: 10.0,
             beach_jitter: 25.0,
+            beach_max_height: 20.0,
+            beach_height_blend: 6.0,
             mud_depth: 120.0,
             mud_blend: 30.0,
             seabed_jitter: 15.0,

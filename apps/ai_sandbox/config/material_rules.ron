@@ -66,6 +66,10 @@
         beach_width: 70.0,    // distance à la côte : sable en deçà (200 : bande trop large)
         beach_blend: 10.0,
         beach_jitter: 25.0,
+        // Altitude au-dessus de la mer où s'efface le sable : pas de plage en haut des
+        // falaises (garder < cliff_min_height de world_detail.ron).
+        beach_max_height: 20.0,
+        beach_height_blend: 6.0, // largeur de la transition, en altitude
         mud_depth: 120.0,    // sous la mer : sable au-dessus (plateau), vase au-delà
         mud_blend: 30.0,
         seabed_jitter: 15.0,

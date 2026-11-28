@@ -2,7 +2,7 @@
 // sont dans `world_macro.ron`. Le modifier n'invalide pas la carte macro.
 // Un champ absent prend sa valeur par défaut ; un champ inconnu est une erreur.
 //
-// Hauteur : sea_level + profil(d) + w(2 − w) · mountain + (1 − w) · fondu(d) · hills, où d
+// Hauteur : sea_level + profil(d) + w(2 − w) · mountain + (1 − w) · hills_côte(d), où d
 // (distance à la côte) et w (masque des chaînes) viennent de la carte macro. Les deux
 // reliefs sont RELATIFS : base_height + amplitude · fBm, ajoutés au profil côtier.
 (
@@ -34,12 +34,12 @@
         warp_amplitude: 500.0, // 0.0 = désactivé
     ),
 
-    // Collines des plaines. Toujours ≥ 0 (base_height = amplitude, fBm ∈ [-1, 1]) :
-    // un creux ne doit pas passer sous la mer près des côtes basses.
+    // Collines des plaines. fBm ∈ ~[-0.69, 0.75] : creux négatifs permis, tenus loin
+    // de la côte par hills_coast.low_*.
     hills: (
         base_height: 40.0,
-        amplitude: 100.0,        // collines de 0 à ~80 voxels
-        frequency: 0.0002,      // λ ~1 700 voxels
+        amplitude: 100.0,        // collines de ~-30 à ~+115 voxels
+        frequency: 0.0002,      // λ ~5 000 voxels
         octaves: 4,
         lacunarity: 2.15,
         gain: 0.45,
@@ -52,15 +52,44 @@
         warp_amplitude: 0.0,
     ),
 
-    // Raccord des collines à la côte : pente douce, ou falaise par endroits.
+    // Raccord des collines à la côte. Les bosses (collines > 0) montent en pente douce,
+    // ou en falaise dans les zones où un bruit basse fréquence dépasse un seuil.
+    // Les creux (collines < 0) sont tenus loin de la côte. Distances en voxels ;
+    // « unités de bruit » = valeurs du bruit des falaises, ∈ ~[-1, 1].
     hills_coast: (
-        // Pleines à cette distance de la côte (voxels). Pente max ≈ 1,5 · hauteur / fade :
-        // collines de ~80 sur 500 → ~13°.
+        // ── Côte douce
+        // Distance où la colline atteint toute sa hauteur. Pente max ≈ 1,5 · hauteur / fade
+        // (colline de 80 sur 500 → ~13°).
         fade: 500.0,
-        // Falaises là où un bruit basse fréquence dépasse le seuil : toute la hauteur
-        // des collines franchie sur `cliff_fade` voxels.
-        cliff_fade: 100.0,
-        cliff_frequency: 0.0001, // λ ~10 000 voxels le long des côtes
-        cliff_threshold: 1.0,    // plus haut = plus rare ; ≥ 1.0 = aucune falaise
+
+        // ── Où sont les falaises
+        cliff_frequency: 0.0001, // fréquence du bruit : zones de ~10 000 le long des côtes
+        cliff_threshold: 1.0,    // bruit au-dessus = zone de falaise. Plus haut = plus rare ; ≥ 1 = aucune
+        // Bord d'une zone (unités de bruit) : la falaise y grandit de 0 à toute la colline.
+        cliff_edge: 0.2,
+
+        // ── Forme des falaises
+        // Pente max (hauteur / largeur), la même pour toutes : 2 ≈ 63°, 5 ≈ 79°, 8 ≈ 83°.
+        cliff_sharpness: 5.0,
+        // Pas de falaise plus basse : côte douce à la place (0 = toutes).
+        cliff_min_height: 40.0,
+        // ∈ [0, 1[ : la falaise apparaît quand la hauteur visée dépasse
+        // cliff_min_edge · cliff_min_height. Proche de 1 = fin brutale (mur latéral sur
+        // le côté du plateau) ; plus bas = courte falaise basse à chaque bout.
+        cliff_min_edge: 0.8,
+
+        // ── Raccord au plateau d'une falaise
+        // Près des falaises, la côte douce utilise ce fondu au lieu de `fade` : elle
+        // rejoint vite la hauteur du plateau (pas de marche qui s'enfonce dans les terres).
+        cliff_plateau_fade: 200.0,
+        // Largeur (unités de bruit), avant cliff_threshold, du passage de `fade` à
+        // cliff_plateau_fade le long de la côte (0.3 ≈ 1 500 avec cette fréquence).
+        cliff_near_spread: 0.3,
+
+        // ── Creux (collines < 0)
+        // Nuls jusqu'à low_start, pleins à low_fade. Au-delà, le terrain peut passer
+        // sous la mer (cuvette sèche) ; la bande côtière reste au-dessus.
+        low_start: 500.0,
+        low_fade: 2500.0,
     ),
 )

@@ -68,14 +68,15 @@ fn climate_cover(q: &MaterialQuery) -> MaterialMix {
 
 /// Littoral : sable sur les plages et le fond marin peu profond, vase au-delà du
 /// plateau continental. Recouvre la couverture d'altitude (l'herbe ne pousse pas
-/// sous l'eau).
+/// sous l'eau). Pas de plage au-dessus de `beach_max_height` (sommet de falaise) ; sur
+/// une côte basse, la bande de plage reste bien en dessous.
 fn shore(q: &MaterialQuery, mix: &mut MaterialMix) {
     let s = &q.rules.shore;
     let half = s.beach_blend * 0.5;
-    mix.overlay(
-        q.ids.sand,
-        1.0 - smoothstep(s.beach_width - half, s.beach_width + half, q.shore_d),
-    );
+    let near = 1.0 - smoothstep(s.beach_width - half, s.beach_width + half, q.shore_d);
+    let half = s.beach_height_blend * 0.5;
+    let low = 1.0 - smoothstep(s.beach_max_height - half, s.beach_max_height + half, q.altitude);
+    mix.overlay(q.ids.sand, near * low);
     let half = s.mud_blend * 0.5;
     mix.overlay(
         q.ids.mud,

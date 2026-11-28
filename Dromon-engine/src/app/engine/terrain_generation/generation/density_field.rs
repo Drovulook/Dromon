@@ -336,6 +336,7 @@ impl<'a> DensityField<'a> {
             jitter,
             shore_d: self.sampler.coast_distance(wx, wy) + jitter * shore.beach_jitter,
             sea_depth: -alt + jitter * shore.seabed_jitter,
+            altitude: alt,
             normal: Some(normal),
             // ‖∇h‖ = tan θ → cos θ = 1 / √(1 + tan² θ), comparable à `normal.z`.
             macro_up: Some(1.0 / (1.0 + gradient.length_squared()).sqrt()),
@@ -371,6 +372,7 @@ impl<'a> DensityField<'a> {
             jitter,
             shore_d: self.sampler.coast_distance(wx, wy) + jitter * shore.beach_jitter,
             sea_depth: -alt + jitter * shore.seabed_jitter,
+            altitude: alt,
             normal: None,
             macro_up: None,
             patch_noise: None,

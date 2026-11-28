@@ -6,46 +6,78 @@ use serde::{Deserialize, Serialize};
 use crate::config::ConfigFile;
 
 /// `world_detail.ron` : paramètres du détail calculé à la demande. Hauteur d'une
-/// colonne : `sea_level + profil(d) + w(2 − w) · mountain + (1 − w) · fondu(d) · hills`.
+/// colonne : `sea_level + profil(d) + w(2 − w) · mountain + (1 − w) · hills_côte(d)`
+/// (cf. `HillsCoastParams`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldDetailConfig {
     /// Relief des chaînes, pondéré par le masque macro `w`.
     pub mountain: HeightParams,
-    /// Collines des plaines, pondérées par `1 − w`. Doivent rester ≥ 0 (cf.
-    /// `hills_coast`) : `base_height ≥ amplitude`.
+    /// Collines des plaines, pondérées par `1 − w`. Peuvent être négatives : les
+    /// creux sont écartés de la côte par `hills_coast.low_*`.
     pub hills: HeightParams,
     /// Raccord des collines à la côte : pente douce ou falaise.
     pub hills_coast: HillsCoastParams,
 }
 
-/// Raccord des collines à la côte. La côte est soit douce (`fade`), soit en
-/// falaise (`cliff_*`) là où un bruit basse fréquence dépasse `cliff_threshold`.
+/// Raccord des collines à la côte. Les **bosses** (part > 0) montent soit en pente
+/// douce (`fade`), soit en falaise (`cliff_*`) là où un bruit basse fréquence dépasse
+/// `cliff_threshold`. Les **creux** (part < 0) n'apparaissent qu'au-delà de
+/// `low_start` : sinon le terrain passerait sous la mer et les falaises descendraient.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HillsCoastParams {
-    /// Les collines s'effacent à la côte et atteignent leur plein à cette distance
-    /// (voxels) : sinon leurs creux passeraient sous la mer près des côtes basses.
-    /// Pente max ≈ 1,5 · hauteur / `fade`.
+    /// Les bosses s'effacent à la côte et atteignent leur plein à cette distance
+    /// (voxels). Pente max ≈ 1,5 · hauteur / `fade`.
     pub fade: f64,
-    /// Largeur (voxels) d'une falaise à pleine hauteur : basse → à pic. En bord de
-    /// zone, la falaise garde sa raideur et perd de la hauteur.
-    pub cliff_fade: f64,
+    /// Pente max d'une falaise (hauteur / largeur : 2 ≈ 63°, 5 ≈ 79°), quelle que soit
+    /// sa hauteur. En bord de zone, la falaise garde sa raideur et perd de la hauteur.
+    pub cliff_sharpness: f64,
+    /// Hauteur (voxels) sous laquelle une falaise n'est pas tracée (côte douce) ;
+    /// 0 = toutes les falaises.
+    pub cliff_min_height: f64,
+    /// ∈ [0, 1[ : la falaise passe de 0 à pleine hauteur quand la hauteur visée va de
+    /// `cliff_min_edge · cliff_min_height` à `cliff_min_height`. Proche de 1 = fin de
+    /// falaise brutale (mur latéral) ; plus bas = courte falaise basse à chaque bout.
+    pub cliff_min_edge: f64,
+    /// Fondu doux (voxels) près des zones de falaises, à la place de `fade` : la côte
+    /// voisine rejoint vite la hauteur du plateau (pas de marche latérale qui
+    /// s'enfonce dans les terres).
+    pub cliff_plateau_fade: f64,
+    /// Largeur (unités de bruit) du bord d'une zone de falaise : la falaise visée y
+    /// passe de 0 à toute la colline. Plus petit = falaises qui grandissent vite.
+    pub cliff_edge: f64,
+    /// Largeur (unités de bruit) de la bande, avant le seuil, où le fondu doux passe
+    /// de `fade` à `cliff_plateau_fade`. Plus grand = transition plus étalée le long
+    /// de la côte (0,3 ≈ 1 500 voxels pour `cliff_frequency` 0,0001).
+    pub cliff_near_spread: f64,
     /// Fréquence du bruit qui place les zones de falaises (longueur d'onde `1/f`,
     /// ≫ `fade` pour que la transition reste douce le long de la côte).
     pub cliff_frequency: f64,
     /// Seuil du bruit (∈ ~`[-1, 1]`) au-dessus duquel la côte devient falaise. Plus
     /// haut = plus rare ; ≥ 1.0 = aucune falaise.
     pub cliff_threshold: f64,
+    /// Bande côtière (voxels) sans creux : le terrain y reste au-dessus de la mer.
+    pub low_start: f64,
+    /// Distance (voxels) où les creux sont pleins. Au-delà, le terrain peut passer
+    /// sous la mer (cuvette sèche, séparée de l'océan par la bande côtière).
+    pub low_fade: f64,
 }
 
 impl Default for HillsCoastParams {
     fn default() -> Self {
         HillsCoastParams {
             fade: 500.0,
-            cliff_fade: 100.0,
+            cliff_sharpness: 5.0,
+            cliff_min_height: 80.0,
+            cliff_min_edge: 0.8,
+            cliff_plateau_fade: 400.0,
+            cliff_edge: 0.2,
+            cliff_near_spread: 0.3,
             cliff_frequency: 0.0001,
             cliff_threshold: 1.0,
+            low_start: 500.0,
+            low_fade: 2500.0,
         }
     }
 }
@@ -53,8 +85,21 @@ impl Default for HillsCoastParams {
 impl HillsCoastParams {
     fn validate(&self) -> Result<()> {
         ensure!(self.fade > 0.0, "hills_coast.fade doit être > 0");
-        ensure!(self.cliff_fade > 0.0, "hills_coast.cliff_fade doit être > 0");
+        ensure!(self.cliff_sharpness > 0.0, "hills_coast.cliff_sharpness doit être > 0");
+        ensure!(self.cliff_min_height >= 0.0, "hills_coast.cliff_min_height doit être ≥ 0");
+        ensure!(
+            (0.0..1.0).contains(&self.cliff_min_edge),
+            "hills_coast.cliff_min_edge doit être dans [0, 1["
+        );
+        ensure!(self.cliff_plateau_fade > 0.0, "hills_coast.cliff_plateau_fade doit être > 0");
+        ensure!(self.cliff_edge > 0.0, "hills_coast.cliff_edge doit être > 0");
+        ensure!(self.cliff_near_spread > 0.0, "hills_coast.cliff_near_spread doit être > 0");
         ensure!(self.cliff_frequency > 0.0, "hills_coast.cliff_frequency doit être > 0");
+        ensure!(self.low_start >= 0.0, "hills_coast.low_start doit être ≥ 0");
+        ensure!(
+            self.low_fade > self.low_start,
+            "hills_coast.low_fade doit être > low_start"
+        );
         Ok(())
     }
 }

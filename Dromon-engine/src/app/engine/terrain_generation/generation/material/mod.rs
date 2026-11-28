@@ -51,6 +51,9 @@ pub struct MaterialQuery<'a> {
     pub shore_d: f64,
     /// Profondeur sous le niveau de la mer (voxels, < 0 hors de l'eau), jitter inclus.
     pub sea_depth: f64,
+    /// Altitude de la surface au-dessus de la mer (voxels), **sans** jitter : celui de
+    /// `sea_depth` (~±20) effacerait le sable des vraies plages.
+    pub altitude: f64,
     /// Normale de la surface exposée ; `None` pour les parois et le fond.
     pub normal: Option<Vec3>,
     /// Cosinus de la pente macro (moyenne sur `slope.macro_radius`) ; `None` hors
