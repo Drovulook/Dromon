@@ -12,7 +12,7 @@ use crate::app::engine::renderer::world::World;
 use crate::app::engine::renderer::world::game_clock::GameClock;
 use crate::app::engine::renderer::render_resources::Transform;
 use crate::app::socket_server::{Incoming, Replier};
-use crate::config::ModelSource;
+use crate::config::{MODEL_INFO_FILE, ModelSource, available_models};
 use glam::Vec3;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -78,6 +78,9 @@ enum Command {
     /// Retire tous les objets posés et vide le cache des modèles (relus au `spawn`).
     #[serde(rename = "object.clear")]
     ObjectClear,
+    /// Modèles disponibles, au format des paramètres de `object_spawn` du pont MCP.
+    #[serde(rename = "object.models")]
+    ObjectModels,
 }
 
 /// Échelle uniforme (`2.0`) ou par axe (`[1, 1, 2]`). `untagged` : serde essaie les
@@ -226,6 +229,22 @@ impl Engine {
                     .clear_lookdev_objects()
                     .map_err(|e| format!("{e:#}"))?;
                 Ok(json!({ "removed": removed }))
+            }
+            Command::ObjectModels => {
+                let models: Vec<Value> = available_models()
+                    .iter()
+                    .map(|source| {
+                        let generated = matches!(source, ModelSource::Generated(_));
+                        // Fiche à côté du glTF résolu (repli `work/` → `res/` compris).
+                        let info = source
+                            .resolve()
+                            .ok()
+                            .and_then(|gltf| Some(gltf.parent()?.join(MODEL_INFO_FILE)))
+                            .filter(|path| path.is_file());
+                        json!({ "model": source.name(), "generated": generated, "info": info })
+                    })
+                    .collect();
+                Ok(json!(models))
             }
             Command::Screenshot => unreachable!("commande différée, cf. `execute`"),
         }

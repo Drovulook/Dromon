@@ -16,6 +16,7 @@ mod material_textures;
 mod materials;
 mod models;
 mod render;
+mod utils;
 mod world_gen;
 
 pub use debug::{DebugConfig, LookdevParams, MeshDebug};
@@ -31,9 +32,12 @@ pub use material_textures::MaterialTexturesConfig;
 pub use materials::{
     HumidityTint, MaterialDef, MaterialsConfig, TEXTURE_AO, TEXTURE_COLOR, TEXTURE_HEIGHT,
     TEXTURE_MAPS, TEXTURE_NORMAL, TextureSource, generated_texture_dir, has_all_maps,
-    is_valid_texture_name, terrain_texture_dir,
+    terrain_texture_dir,
 };
-pub use models::{MODEL_FILE, ModelSource, generated_model_dir, model_dir};
+pub use models::{
+    MODEL_FILE, MODEL_INFO_FILE, ModelSource, available_models, generated_model_dir, model_dir,
+};
+pub use utils::is_valid_asset_name;
 pub use render::{
     Anisotropy, CameraParams, DisplayMode, LodParams, PresentMode, RenderConfig, ShadowConfig,
     ShadowSettings, TerrainRenderParams, TextureParams, TonemapParams, WaterRenderParams,

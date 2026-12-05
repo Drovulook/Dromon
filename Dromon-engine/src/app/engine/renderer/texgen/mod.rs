@@ -8,7 +8,7 @@ mod export;
 mod gpu;
 
 use crate::app::engine::rendering_context::RenderingContext;
-use crate::config::{generated_texture_dir, is_valid_texture_name};
+use crate::config::{generated_texture_dir, is_valid_asset_name};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -29,7 +29,7 @@ pub(super) fn run(
 ) -> Result<Value> {
     // Le nom devient un chemin : rien qui puisse sortir de dev_res/texgen/.
     ensure!(
-        is_valid_texture_name(recipe),
+        is_valid_asset_name(recipe),
         "nom de recette invalide : `{recipe}` (attendu : [a-z0-9_-])"
     );
     ensure!(

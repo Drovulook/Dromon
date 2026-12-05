@@ -38,6 +38,7 @@ Action refusée → ne cherche pas de contournement : dis à l'utilisateur ce qu
 | `screenshot` | capture de la fenêtre du jeu (image + chemin du PNG temporaire) |
 | `texgen` | génère les textures d'une recette (cf. « Textures procédurales ») |
 | `texgen_delete` | supprime définitivement un fichier de `dev_res/texgen/` (chemin relatif à ce dossier) |
+| `object_models` | liste des modèles 3D disponibles (nom + `generated`) |
 | `object_spawn` / `object_remove` / `object_clear` | pose / retire des modèles 3D (mode lookdev, cf. « Examiner un modèle 3D ») |
 
 « Moteur injoignable » → demande à l'utilisateur de lancer `./launch.py --ai_sandbox` (à la
@@ -101,7 +102,15 @@ chaud : `enabled: false` recrée le terrain, retire les objets posés et remet l
 sa pose de départ (`render.ron`). Ombres seulement dans ±`shadow.static_scene.half_size`
 autour de l'origine (`render.ron`).
 
-- `object_spawn(model, pos, rotation_deg, scale, generated)` → `id`. Modèle :
+- **`object_models` d'abord** : seule liste fiable des modèles. Ne les cherche pas dans
+  les dossiers (certains sont des liens symboliques, invisibles à la recherche de fichiers),
+  et n'invente pas de nom.
+- **Lis la fiche** (`info`, chemin de `model.ron`) avant de poser un modèle : description,
+  boîte `min`/`max`, `size`, sommets et triangles, dans le repère du moteur (Z vers le haut)
+  et les unités du fichier. Choisis `scale` d'après `size` (1 unité ≈ 1 m) et pose l'objet
+  sur le sol avec `pos.z = -min.z × scale`. Pas de fiche (`info: null`) → le signaler.
+- `object_spawn(model, pos, rotation_deg, scale, generated)` → `id`, avec `model` et
+  `generated` repris de `object_models`. Modèle :
   `work/objgen/models/<model>/scene.gltf` (`generated=True`), à défaut
   `res/models/<model>/scene.gltf`. Unités et origine du fichier conservées ; gris uni en
   attendant les matériaux. Hors lookdev → erreur.

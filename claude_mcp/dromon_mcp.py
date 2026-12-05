@@ -146,6 +146,16 @@ def texgen_delete(path: str) -> str:
 
 
 @mcp.tool()
+def object_models() -> list[dict[str, Any]]:
+    """Modèles 3D disponibles : `[{"model": nom, "generated": bool, "info": chemin|null}]`.
+    `model` et `generated` se passent tels quels à `object_spawn`. `info` : chemin absolu
+    de la fiche `model.ron` (description, min/max/size, sommets, triangles) ; la lire avant
+    de choisir `scale` et `pos`. Seule source fiable : ne pas chercher les modèles dans les
+    dossiers."""
+    return call("object.models")
+
+
+@mcp.tool()
 def object_spawn(
     model: str,
     pos: list[float],

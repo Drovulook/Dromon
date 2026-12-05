@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use super::ConfigFile;
+use super::utils::is_valid_asset_name;
 use crate::AppDirs;
 
 /// IDs disponibles : `u16` (cf. `Voxel`), 0 réservé à l'air, le dernier au matériau
@@ -92,15 +93,6 @@ impl TextureSource {
             Self::Generated(n) => n == name,
         }
     }
-}
-
-/// Nom de texture ou de recette, utilisé comme nom de dossier ou de fichier : rien qui
-/// puisse en sortir (`/`, `..`).
-pub fn is_valid_texture_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -233,7 +225,7 @@ impl ConfigFile for MaterialsConfig {
             // Fichiers absents : pas une erreur (repli au chargement), seul le nom compte.
             if let Some(name) = m.texture.name() {
                 ensure!(
-                    is_valid_texture_name(name),
+                    is_valid_asset_name(name),
                     "{} : nom de texture invalide \"{name}\" (attendu : [a-z0-9_-])",
                     m.name
                 );
