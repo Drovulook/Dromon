@@ -3,7 +3,6 @@ pub mod bench;
 mod chunk;
 mod generation;
 mod lod;
-mod marching_cubes;
 mod mesh;
 mod streaming;
 mod utils;

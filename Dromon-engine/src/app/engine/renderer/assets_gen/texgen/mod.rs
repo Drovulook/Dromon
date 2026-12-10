@@ -3,7 +3,6 @@
 //! [`run`] : compilation (`slangc`) → 2 passes GPU → PNG dans
 //! `work/texgen/terrain_textures/<nom>/`, lu par les matériaux en `Generated("<nom>")`.
 
-mod compile;
 mod export;
 mod gpu;
 
@@ -21,7 +20,7 @@ const MAX_SIZE: u32 = 4096;
 
 /// Génère les cartes de `recipe` (`size × size`, graine `seed`). Bloquant (compilation
 /// + GPU + PNG). Rend un résumé JSON : dossier, plage de hauteur brute, durées.
-pub(super) fn run(
+pub(in crate::app::engine::renderer) fn run(
     context: &Arc<RenderingContext>,
     recipe: &str,
     size: u32,
@@ -43,7 +42,9 @@ pub(super) fn run(
     std::fs::create_dir_all(&dir).with_context(|| format!("création de {}", dir.display()))?;
 
     let start = Instant::now();
-    let shaders = compile::compile(recipe, &context.logger)?;
+    let [surface, normal_ao] =
+        super::common::compile::compile("texgen", recipe, ["surfaceMain", "normalAoMain"], &context.logger)?;
+    let shaders = gpu::RecipeShaders { surface, normal_ao };
     let compiled = Instant::now();
     let maps = gpu::generate(context, &shaders, size, seed)?;
     let generated = Instant::now();

@@ -11,7 +11,8 @@
 //! ## Numérotation des 13 points (PROPRE au Transvoxel, ≠ cube de Bourke)
 //! Une cellule de transition n'est pas un cube Marching Cubes : elle a sa **propre**
 //! numérotation de 13 points. Elle n'utilise donc jamais les 8 coins de
-//! [`super::marching_cubes`] — les deux jeux de tables cohabitent sans conflit.
+//! [`crate::app::engine::marching_cubes::tables`] — les deux jeux de tables cohabitent
+//! sans conflit.
 //!
 //! ```text
 //!   Face haute réso (9 pts, w=0)        Face basse réso (4 pts, w>0)
@@ -30,7 +31,7 @@
 //! ## ⚠️ Convention de signe INVERSÉE vs Bourke — LE piège
 //! Le code de cas (9 bits) adresse [`TRANSITION_CELL_CLASS`]. Chez Lengyel, le bit
 //! est posé quand le coin est **plein** (`d > ISO_LEVEL`) — l'**inverse** de
-//! `marching_cubes.rs`, où le bit est posé quand le coin est *vide* (`d < ISO_LEVEL`).
+//! `marching_cubes/tables.rs`, où le bit est posé quand le coin est *vide* (`d < ISO_LEVEL`).
 //! Le code de cas de transition DOIT être calculé avec la convention « plein »,
 //! sinon on adresse la mauvaise classe. Les cubes réguliers, eux, gardent la
 //! convention de Bourke : rien à changer côté MC.

@@ -3,8 +3,8 @@ use crate::app::engine::terrain_generation::chunk::{
 };
 use crate::app::engine::terrain_generation::lod::Face;
 use crate::app::engine::terrain_generation::lod::transition_cells::add_transition_cells;
-use crate::app::engine::terrain_generation::marching_cubes::mc_gen::edge_vertex;
-use crate::app::engine::terrain_generation::marching_cubes::mc_tables::{CORNERS, TRI_TABLE};
+use crate::app::engine::marching_cubes::tables::{CORNERS, TRI_TABLE};
+use crate::app::engine::terrain_generation::mesh::edge_vertex::edge_vertex;
 use crate::app::engine::terrain_generation::mesh::vertex::{EdgeKey, MaterialCache, NormalCache};
 use crate::app::engine::{
     renderer::render_resources::{MeshData, TerrainVertex},

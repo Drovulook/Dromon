@@ -1,10 +1,9 @@
 //! Exécution d'une recette sur le GPU : 2 passes compute dans 3 storage images, puis
 //! relecture CPU. Tout est créé et détruit à chaque appel (outil, pas boucle de rendu).
 
-use super::compile::RecipeShaders;
 use crate::app::engine::renderer::buffer::Buffer;
 use crate::app::engine::renderer::image_layout_state::ImageLayoutState;
-use crate::app::engine::renderer::pipelines::{create_compute_pipeline, create_shader_module};
+use super::super::common::gpu::{compute_pipeline, read_buffer};
 use crate::app::engine::renderer::render_resources::texture::Texture;
 use crate::app::engine::renderer::renderer_initialize::submit_one_time;
 use crate::app::engine::rendering_context::RenderingContext;
@@ -12,6 +11,14 @@ use anyhow::{Result, ensure};
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
 use std::sync::Arc;
+
+/// SPIR-V (mots de 32 bits) des deux passes d'une recette.
+pub(super) struct RecipeShaders {
+    /// `surfaceMain` : hauteur + albédo.
+    pub surface: Vec<u32>,
+    /// `normalAoMain` : normale + AO.
+    pub normal_ao: Vec<u32>,
+}
 
 /// ⚠ = `numthreads(8, 8, 1)` du harnais (procgen/texgen.slang).
 const WORKGROUP_SIZE: u32 = 8;
@@ -162,9 +169,9 @@ pub(super) fn generate(
 
     Ok(GeneratedMaps {
         size,
-        height: read_texels(&height_buffer, texels)?,
-        albedo: read_texels(&albedo_buffer, texels)?,
-        normal_ao: read_texels(&normal_ao_buffer, texels)?,
+        height: read_buffer(&height_buffer, texels)?,
+        albedo: read_buffer(&albedo_buffer, texels)?,
+        normal_ao: read_buffer(&normal_ao_buffer, texels)?,
     })
 }
 
@@ -197,17 +204,6 @@ fn storage_image(
         view,
         None,
     ))
-}
-
-/// Copie les `count` premiers texels de `buffer` (relu après la fin du GPU).
-fn read_texels<T: Pod>(buffer: &Buffer, count: usize) -> Result<Vec<T>> {
-    let len = count * std::mem::size_of::<T>();
-    let ptr = buffer.map()?;
-    // SAFETY : le buffer fait au moins `len` octets (cf. `generate`), est mappé tant
-    // qu'il vit, et le GPU a fini d'y écrire (`submit_one_time` attend la queue).
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
-    // Copie octet à octet : le mapping ne garantit pas l'alignement de `T`.
-    Ok(bytemuck::pod_collect_to_vec(bytes))
 }
 
 /// Objets Vulkan des deux passes, détruits ensemble (`Drop`) — y compris si la création
@@ -318,16 +314,4 @@ impl Drop for Pipelines {
             device.destroy_descriptor_set_layout(self.set_layout, None);
         }
     }
-}
-
-/// Pipeline compute d'un SPIR-V ; le module ne sert qu'à la création.
-fn compute_pipeline(
-    device: &ash::Device,
-    code: &[u32],
-    layout: vk::PipelineLayout,
-) -> Result<vk::Pipeline> {
-    let module = create_shader_module(device, code)?;
-    let pipeline = create_compute_pipeline(device, module, layout, vk::PipelineCache::null());
-    unsafe { device.destroy_shader_module(module, None) };
-    pipeline
 }

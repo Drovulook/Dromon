@@ -2,11 +2,11 @@ use glam::{IVec3, Vec3};
 use rustc_hash::FxHashMap;
 
 use crate::app::engine::{
+    marching_cubes::tables::{CORNERS, EDGE_CORNERS},
     renderer::render_resources::TerrainVertex,
     terrain_generation::{
         chunk::ISO_LEVEL,
         generation::DensityField,
-        marching_cubes::mc_tables::{CORNERS, EDGE_CORNERS},
         mesh::vertex::{EdgeKey, MaterialCache, NormalCache, cached_material, vertex_normal},
     },
 };

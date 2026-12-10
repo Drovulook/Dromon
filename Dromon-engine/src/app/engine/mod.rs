@@ -3,6 +3,7 @@ mod commands;
 mod debug_messenger;
 mod events;
 mod hot_reload;
+pub(crate) mod marching_cubes;
 pub mod renderer;
 mod rendering_context;
 mod shortcuts;
