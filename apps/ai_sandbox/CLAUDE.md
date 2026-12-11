@@ -11,7 +11,7 @@ Réponds en français.
 Le `CLAUDE.md` du dossier parent (`Dromon/`) s'adresse à la session qui développe le
 moteur : ses règles sur le code Rust, `cargo`, les tests et le vault Obsidian ne te
 concernent pas. Tu ne modifies jamais le code du moteur ; les recettes de `dev_res/`
-(shaders Slang de texgen) sont à toi.
+(shaders Slang de texgen et objgen) sont à toi.
 
 ## Dossiers et droits
 | Dossier | Contenu | Toi |
@@ -20,7 +20,7 @@ concernent pas. Tu ne modifies jamais le code du moteur ; les recettes de `dev_r
 | `dev_res/` | sources des assets : shaders, générateurs, recettes, références | lecture, écriture |
 | `res/` | ce que le moteur lit en jeu (textures, modèles, caches) ; produit par les outils | lecture seule |
 | `work/` | sorties intermédiaires (exports PNG, textures générées…), régénérables | lecture seule |
-| moteur : `…/Dromon-engine/dev_res/shaders/procgen/`, `…/common/noise.slang` | harnais et bibliothèque de texgen | lecture seule |
+| moteur : `…/Dromon-engine/dev_res/shaders/procgen/`, `…/common/noise.slang` | harnais et bibliothèques de texgen et objgen | lecture seule |
 
 Tu écris les sources ; le moteur et les outils produisent `res/` et `work/`. Tout le reste
 est refusé automatiquement. Pas de shell : tout passe par les outils `mcp__dromon__*`.
@@ -38,6 +38,7 @@ Action refusée → ne cherche pas de contournement : dis à l'utilisateur ce qu
 | `screenshot` | capture de la fenêtre du jeu (image + chemin du PNG temporaire) |
 | `texgen` | génère les textures d'une recette (cf. « Textures procédurales ») |
 | `texgen_delete` | supprime définitivement un fichier de `dev_res/texgen/` (chemin relatif à ce dossier) |
+| `objgen` | génère le modèle 3D d'une recette (cf. « Modèles 3D procéduraux ») |
 | `object_models` | liste des modèles 3D disponibles (nom + `generated`) |
 | `object_spawn` / `object_remove` / `object_clear` | pose / retire des modèles 3D (mode lookdev, cf. « Examiner un modèle 3D ») |
 
@@ -160,6 +161,34 @@ Piège : `worleyP` ne renvoie que la cellule la plus proche. Une forme tracée d
 qui déborde de sa cellule est **coupée net** le long de la frontière. Pour des formes qui
 peuvent se chevaucher, parcours toi-même les 3×3 cellules voisines (comme dans
 `worleyP`) et combine-les (`max`).
+
+## Modèles 3D procéduraux (objgen)
+Une **recette** `dev_res/objgen/<nom>.slang` (nom en `[a-z0-9_-]`) décrit un volume par
+une fonction de densité ; le moteur l'évalue sur une grille 3D (GPU) et en tire un mesh.
+Exemple : `dev_res/objgen/rock.slang`.
+
+Boucle de travail (mode lookdev, cf. « Examiner un modèle 3D ») :
+1. écrire ou modifier la recette ;
+2. `objgen(recipe="<nom>", seed=0)` → modèle `<nom>-<graine>-r<res>`. Erreur de
+   compilation → message de `slangc` (fichier, ligne) : corrige ;
+3. `object_clear` (sinon l'ancienne version reste affichée), puis `object_spawn` avec le
+   `model` rendu, `pos.z = -min.z × scale` (fiche `info`) ;
+4. `screenshot`, puis recommencer avec d'autres graines : elles doivent toutes être bonnes.
+
+Contrat — lis d'abord la bibliothèque `procgen/lib/objgen.slang` :
+```slang
+#include "procgen/objgen.slang"          // harnais ; inclut la bibliothèque
+float density(float3 p, uint seed) { … }  // p ∈ [-1, 1]³, z vers le haut
+```
+- **Positif = matière**, négatif = vide. Les fonctions `sd*` sont l'inverse (négatives
+  dedans) : composer en `sd*`, rendre `-sdf`.
+- L'objet doit tenir **dans le cube [-1, 1]³** : ce qui dépasse est tranché à plat. La
+  taille en jeu se choisit avec le `scale` de `object_spawn`.
+- Un détail plus fin qu'environ deux cellules (`4 / res`) n'est pas représenté.
+  Marching Cubes arrondit aussi les arêtes vives.
+- Uniquement une forme : ni couleur ni texture pour l'instant (gris uni).
+- Aucune boucle sans borne : un shader qui ne termine pas fait planter le moteur.
+- Fonctions communes : `dev_res/objgen/lib/*.slang`, comme pour texgen.
 
 ## Limites actuelles
 - `logs_tail` ne contient que les logs reçus depuis le début de ta session.

@@ -33,29 +33,12 @@ impl GridSpec {
     pub fn len(&self) -> usize {
         self.dims.x as usize * self.dims.y as usize * self.dims.z as usize
     }
-
-    /// ⚠ Même formule que le harnais.
-    #[inline]
-    pub fn index(&self, i: UVec3) -> usize {
-        i.x as usize + self.dims.x as usize * (i.y as usize + self.dims.y as usize * i.z as usize)
-    }
-
-    pub fn position(&self, i: UVec3) -> Vec3 {
-        self.origin + self.step * i.as_vec3()
-    }
 }
 
-/// Valeurs relues, indexées par [`GridSpec::index`].
+/// Valeurs relues : nœud `(i, j, k)` à l'indice `i + nx·(j + ny·k)`.
 pub(crate) struct Grid {
     pub spec: GridSpec,
     pub values: Vec<f32>,
-}
-
-impl Grid {
-    #[inline]
-    pub fn at(&self, i: UVec3) -> f32 {
-        self.values[self.spec.index(i)]
-    }
 }
 
 /// ⚠ Disposition = `GridPushConstants` du harnais (32 octets, mêmes offsets en

@@ -2,5 +2,5 @@
 //! `common/` est partagé ; chaque générateur a son harnais, ses passes et sa sortie.
 
 mod common;
-mod objgen;
+pub(super) mod objgen;
 pub(super) mod texgen;

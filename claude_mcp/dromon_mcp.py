@@ -146,6 +146,18 @@ def texgen_delete(path: str) -> str:
 
 
 @mcp.tool()
+def objgen(recipe: str, seed: int = 0, res: int = 128) -> dict[str, Any]:
+    """Génère le modèle 3D de la recette `dev_res/objgen/<recipe>.slang` et l'écrit, avec
+    sa fiche, dans `work/objgen/models/<recipe>-<seed>-r<res>/`. `seed` : graine passée à
+    la recette (une graine = une variante) ; `res` : cellules par côté de la grille, de 8
+    à 240 (les triangles croissent comme res²). Rend `model` et `generated`, à passer tels
+    quels à `object_spawn`, la fiche (`info`), sommets, triangles et durées. Erreur de
+    compilation → message de slangc (fichier, ligne). Régénérer un modèle déjà posé :
+    `object_clear` avant `object_spawn`. Gèle le jeu le temps de la génération."""
+    return call("objgen", timeout=60.0, recipe=recipe, seed=seed, res=res)
+
+
+@mcp.tool()
 def object_models() -> list[dict[str, Any]]:
     """Modèles 3D disponibles : `[{"model": nom, "generated": bool, "info": chemin|null}]`.
     `model` et `generated` se passent tels quels à `object_spawn`. `info` : chemin absolu

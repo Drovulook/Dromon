@@ -64,6 +64,15 @@ enum Command {
         size: Option<u32>,
         seed: Option<u32>,
     },
+    /// Modèle de `<app>/dev_res/objgen/<recipe>.slang` →
+    /// `work/objgen/models/<recipe>-<seed>-r<res>/`. Bloquant. Défauts : `res` 128 (cellules par
+    /// côté de la grille), `seed` 0.
+    #[serde(rename = "objgen")]
+    Objgen {
+        recipe: String,
+        res: Option<u32>,
+        seed: Option<u32>,
+    },
     /// Lookdev seulement. `model` : `{"Generated": "x"}` ou `{"Files": "x"}` ; rotation
     /// en degrés autour de X, Y puis Z (cf. `Transform`). Rend l'id de l'objet.
     #[serde(rename = "object.spawn")]
@@ -199,6 +208,10 @@ impl Engine {
                 .primary_renderer()?
                 .texgen(&recipe, size.unwrap_or(2048), seed.unwrap_or(0))
                 // `{:#}` : toute la chaîne de contextes, dont la sortie de slangc.
+                .map_err(|e| format!("{e:#}")),
+            Command::Objgen { recipe, res, seed } => self
+                .primary_renderer()?
+                .objgen(&recipe, res.unwrap_or(128), seed.unwrap_or(0))
                 .map_err(|e| format!("{e:#}")),
             Command::ObjectSpawn {
                 model,
