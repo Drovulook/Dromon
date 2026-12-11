@@ -34,6 +34,8 @@ with png export,
 
 - `apps/ai_sandbox`: a Claude Code agent drives the running engine through an MCP bridge: camera, time of day, logs and screenshots.
 - It edits the app's config and asset sources, which are hot-reloaded, and checks the result in game.
+- **Procedural textures** : the agent writes recipes, run as compute shaders to produce terrain textures (albedo, height, normal, AO).
+- **Procedural 3D models** : the agent writes density functions, evaluated on a GPU grid and meshed with marching cubes into glTF models.
 
 ### CLI
 
@@ -42,7 +44,6 @@ with png export,
 - Real-time engine logs
 - Init call tree, per-frame CPU breakdown, and GPU timestamps.
 - Collapsible trees with proportional duration bars.
-
 
 ### Procedural terrain and world map
 
@@ -59,6 +60,13 @@ with png export,
 <p align="center">Macro world map: relief and precipitation; rain shadows create deserts behind mountain ranges</p>
 <p align="center">
   <img src="screenshots/precipitation.png" width="60%" alt="Macro world map: relief and precipitation">
+</p>
+
+### Procedural 3D models
+
+<p align="center">Models written by the AI agent as Slang density functions</p>
+<p align="center">
+  <img src="screenshots/3d_objects_from_objgen.jpg" width="100%" alt="Mushrooms, tree stump, branch and rocks generated with objgen">
 </p>
 
 ### 3D models
