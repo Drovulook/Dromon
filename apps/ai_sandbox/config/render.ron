@@ -4,7 +4,7 @@
     // Synchronisation verticale : Fifo (vsync stricte, seul mode garanti), FifoRelaxed,
     // Mailbox (vsync à faible latence), Immediate (sans vsync, pour mesurer les perfs).
     // Repli sur Fifo si le mode n'est pas supporté.
-    present_mode: Mailbox,
+    present_mode: Fifo,
 
     // Affichage des meshes (objets et terrain) : Fill (triangles pleins), Edges (arêtes
     // seules, fil de fer) ou Vertices (sommets seuls, 1 pixel). Lu au démarrage.
