@@ -1,9 +1,16 @@
 // Souche d'arbre abattu : racines, écorce crevassée, coupe à deux niveaux (entaille
 // d'abattage et charnière arrachée), cernes et fentes. Sol en z = −0.5.
+// Matériaux : écorce sur le corps, bois sur la face de coupe.
 #include "procgen/objgen.slang"
 #include "lib/shapes.slang"
 
-float density(float3 p, uint seed) {
+// Grandeurs partagées par density() et materials() : la forme n'est écrite qu'une fois.
+struct Stump {
+  float body; // SDF du tronc et des racines, écorce comprise
+  float cut;  // champ de la coupe : > 0 au-dessus de la face de coupe
+};
+
+Stump stump(float3 p, uint seed) {
   float3 q = p + 0.05 * noiseVec(p * 2.2, seed + 1u);
   // Léger gauchissement en hauteur : le fil du bois n'est pas vertical.
   q.xy += 0.03 * noiseVec(float3(0.0, 0.0, p.z * 2.0), seed + 13u).xy;
@@ -83,6 +90,25 @@ float density(float3 p, uint seed) {
   float rim = sdf + 0.06;
   top -= 0.02 * exp(-rim * rim / (0.012 * 0.012));
 
-  float res = smax(body, 0.8 * (p.z - top), 0.012);
+  Stump s;
+  s.body = body;
+  s.cut = 0.8 * (p.z - top);
+  return s;
+}
+
+float density(float3 p, uint seed) {
+  Stump s = stump(p, seed);
+  float res = smax(s.body, s.cut, 0.012);
   return -max(res, -p.z - 0.5);
+}
+
+MaterialMix materials(float3 p, uint seed) {
+  Stump s = stump(p, seed);
+  // Terme du smax qui l'emporte : la coupe → bois, le corps → écorce. ±0.01 ≈ arrondi
+  // du smax et écart entre sommets : arête nette.
+  float wood = smoothstep(-0.01, 0.01, s.cut - s.body);
+  MaterialMix m = {};
+  m.add(MAT_BARK, 1.0 - wood);
+  m.add(MAT_HEARTWOOD, wood);
+  return m;
 }

@@ -209,10 +209,13 @@ impl Engine {
                 .texgen(&recipe, size.unwrap_or(2048), seed.unwrap_or(0))
                 // `{:#}` : toute la chaîne de contextes, dont la sortie de slangc.
                 .map_err(|e| format!("{e:#}")),
-            Command::Objgen { recipe, res, seed } => self
-                .primary_renderer()?
-                .objgen(&recipe, res.unwrap_or(128), seed.unwrap_or(0))
-                .map_err(|e| format!("{e:#}")),
+            Command::Objgen { recipe, res, seed } => {
+                // Clone de l'`Arc` : `primary_renderer` emprunte `self`.
+                let config = self.config.clone();
+                self.primary_renderer()?
+                    .objgen(&recipe, res.unwrap_or(128), seed.unwrap_or(0), &config.materials)
+                    .map_err(|e| format!("{e:#}"))
+            }
             Command::ObjectSpawn {
                 model,
                 pos,

@@ -150,7 +150,7 @@ def objgen(recipe: str, seed: int = 0, res: int = 128) -> dict[str, Any]:
     """Génère le modèle 3D de la recette `dev_res/objgen/<recipe>.slang` et l'écrit, avec
     sa fiche, dans `work/objgen/models/<recipe>-<seed>-r<res>/`. `seed` : graine passée à
     la recette (une graine = une variante) ; `res` : cellules par côté de la grille, de 8
-    à 240 (les triangles croissent comme res²). Rend `model` et `generated`, à passer tels
+    à 320 (les triangles croissent comme res² : ne monter que si la silhouette l'exige). Rend `model` et `generated`, à passer tels
     quels à `object_spawn`, la fiche (`info`), sommets, triangles et durées. Erreur de
     compilation → message de slangc (fichier, ligne). Régénérer un modèle déjà posé :
     `object_clear` avant `object_spawn`. Gèle le jeu le temps de la génération."""

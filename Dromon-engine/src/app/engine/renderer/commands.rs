@@ -3,6 +3,7 @@
 use super::assets_gen::{objgen, texgen};
 use super::Renderer;
 use super::screenshot::ScreenshotRequest;
+use crate::config::MaterialsConfig;
 use anyhow::Result;
 use serde_json::Value;
 
@@ -24,7 +25,13 @@ impl Renderer {
     }
 
     /// Modèle 3D d'une recette objgen (cf. [`objgen::run`]). Bloquant : gèle la frame.
-    pub(crate) fn objgen(&self, recipe: &str, res: u32, seed: u32) -> Result<Value> {
-        objgen::run(&self.context, recipe, res, seed)
+    pub(crate) fn objgen(
+        &self,
+        recipe: &str,
+        res: u32,
+        seed: u32,
+        materials: &MaterialsConfig,
+    ) -> Result<Value> {
+        objgen::run(&self.context, recipe, res, seed, materials)
     }
 }

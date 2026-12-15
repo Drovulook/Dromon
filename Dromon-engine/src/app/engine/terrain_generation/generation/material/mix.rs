@@ -1,16 +1,12 @@
 //! Mélange de matériaux **de travail** : proportions en pleine précision, sans la
 //! limite des 4 canaux du [`Voxel`], manipulées par les étapes du pipeline.
 
-use super::super::super::chunk::{VOXEL_MATERIALS, Voxel};
+use super::super::super::chunk::Voxel;
 use super::MATERIAL_AIR;
-
-/// Poids en dessous duquel un matériau est ignoré à la quantification (résidus
-/// flottants des `overlay`).
-const MIN_WEIGHT: f64 = 1e-4;
 
 /// Matériaux distincts suivis à la fois. Un point en mélange 4 ou 5 au plus : la
 /// marge évite d'en perdre avant la quantification (qui n'en garde que
-/// [`VOXEL_MATERIALS`]).
+/// `VOXEL_MATERIALS`).
 const CAPACITY: usize = 8;
 
 /// Proportions des matériaux présents, en liste **creuse** `(id, poids)` : la taille
@@ -88,39 +84,11 @@ impl MaterialMix {
         self.weights[slot] = w;
     }
 
-    /// Quantifie vers le format stocké : les [`VOXEL_MATERIALS`] matériaux les plus
-    /// présents, renormalisés, poids `u8` de somme exacte 255.
+    /// Quantifie vers le format stocké (cf. [`Voxel::from_weights`]).
     pub fn to_voxel(&self) -> Voxel {
-        // Entrées triées par poids décroissant ; on garde les premières non négligeables.
-        let mut order: [usize; CAPACITY] = std::array::from_fn(|i| i);
-        let order = &mut order[..self.len];
-        order.sort_unstable_by(|&a, &b| self.weights[b].total_cmp(&self.weights[a]));
-        let kept = order
-            .iter()
-            .take(VOXEL_MATERIALS)
-            .take_while(|&&i| self.weights[i] > MIN_WEIGHT)
-            .count();
-        let order = &order[..kept];
-
-        let mut voxel = Voxel::AIR;
-        if kept == 0 {
-            return voxel;
-        }
-        let total: f64 = order.iter().map(|&i| self.weights[i]).sum();
-
-        // Le dernier canal reçoit le **reste** (255 − somme des précédents) pour un
-        // total exact malgré les arrondis (sinon la couleur serait délavée).
-        let mut assigned = 0u16;
-        for (ch, &i) in order.iter().enumerate() {
-            let q = if ch + 1 == kept {
-                255u16.saturating_sub(assigned)
-            } else {
-                ((self.weights[i] / total) * 255.0).round() as u16
-            };
-            voxel.materials[ch] = self.ids[i];
-            voxel.weights[ch] = q.min(255) as u8;
-            assigned += q;
-        }
-        voxel
+        // Entrées au-delà de `len` : poids nul, écartées par la quantification.
+        Voxel::from_weights(std::array::from_fn::<_, CAPACITY, _>(|i| {
+            (self.ids[i], if i < self.len { self.weights[i] } else { 0.0 })
+        }))
     }
 }

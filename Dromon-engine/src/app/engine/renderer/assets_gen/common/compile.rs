@@ -5,24 +5,43 @@
 use crate::AppDirs;
 use crate::app::logger::Logger;
 use anyhow::{Context, Result, bail, ensure};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 /// Racine des includes des recettes (`procgen/…`). `env!` est développé à la
 /// compilation du moteur : c'est bien `Dromon-engine/`, quelle que soit l'app.
 const ENGINE_SHADERS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/dev_res/shaders");
 
-/// Compile `<app>/dev_res/<generator>/<recipe>.slang` : un SPIR-V (mots de 32 bits) par
-/// point d'entrée de `entries`, dans le même ordre. En cas d'échec, l'erreur contient la
-/// sortie de `slangc` (fichier, ligne, message) : c'est ce que lira l'agent.
+/// Options propres à un générateur, communes à tous les points d'entrée.
+#[derive(Default)]
+pub(crate) struct CompileOptions {
+    /// Cherchés après le dossier des recettes, avant les shaders du moteur.
+    pub include_dirs: Vec<PathBuf>,
+    /// Macros définies (`-D NOM`).
+    pub defines: Vec<String>,
+}
+
+/// Source d'une recette : `<app>/dev_res/<generator>/<recipe>.slang`.
+pub(crate) fn recipe_path(generator: &str, recipe: &str) -> PathBuf {
+    recipes_dir(generator).join(format!("{recipe}.slang"))
+}
+
+fn recipes_dir(generator: &str) -> PathBuf {
+    AppDirs::get().dev_res().join(generator)
+}
+
+/// Compile la recette ([`recipe_path`]) : un SPIR-V (mots de 32 bits) par point d'entrée
+/// de `entries`, dans le même ordre. En cas d'échec, l'erreur contient la sortie de
+/// `slangc` (fichier, ligne, message) : c'est ce que lira l'agent.
 pub(crate) fn compile<const N: usize>(
     generator: &str,
     recipe: &str,
     entries: [&str; N],
+    options: &CompileOptions,
     logger: &Logger,
 ) -> Result<[Vec<u32>; N]> {
-    let recipes_dir = AppDirs::get().dev_res().join(generator);
-    let source = recipes_dir.join(format!("{recipe}.slang"));
+    let recipes_dir = recipes_dir(generator);
+    let source = recipe_path(generator, recipe);
     ensure!(
         source.is_file(),
         "recette `{recipe}` introuvable : {}",
@@ -33,7 +52,7 @@ pub(crate) fn compile<const N: usize>(
     // déjà lancés sont alors attendus avant de rendre l'erreur.
     let mut children = Vec::with_capacity(N);
     for entry in entries {
-        match spawn_slangc(&source, &recipes_dir, entry) {
+        match spawn_slangc(&source, &recipes_dir, options, entry) {
             Ok(child) => children.push(child),
             Err(e) => {
                 for child in children {
@@ -71,14 +90,24 @@ pub(crate) fn compile<const N: usize>(
 
 /// Lance `slangc` sur le point d'entrée `entry` de `source`, sans attendre. Sans `-o`,
 /// le SPIR-V part sur stdout ; les diagnostics, sur stderr.
-/// Includes cherchés depuis `recipes_dir` (fichiers partagés de l'app, `lib/…`) puis
-/// depuis les shaders du moteur (`procgen/…`) : même chemin quel que soit le fichier
-/// qui inclut (un include relatif seul partirait du dossier de ce fichier).
-fn spawn_slangc(source: &Path, recipes_dir: &Path, entry: &str) -> Result<Child> {
-    Command::new("slangc")
-        .arg(source)
-        .arg("-I")
-        .arg(recipes_dir)
+/// Includes cherchés depuis `recipes_dir` (fichiers partagés de l'app, `lib/…`), puis
+/// ceux de `options`, puis les shaders du moteur (`procgen/…`) : même chemin quel que
+/// soit le fichier qui inclut (un include relatif seul partirait du dossier de ce fichier).
+fn spawn_slangc(
+    source: &Path,
+    recipes_dir: &Path,
+    options: &CompileOptions,
+    entry: &str,
+) -> Result<Child> {
+    let mut command = Command::new("slangc");
+    command.arg(source).arg("-I").arg(recipes_dir);
+    for dir in &options.include_dirs {
+        command.arg("-I").arg(dir);
+    }
+    for define in &options.defines {
+        command.arg("-D").arg(define);
+    }
+    command
         .args(["-I", ENGINE_SHADERS_DIR])
         .args(["-entry", entry, "-stage", "compute", "-target", "spirv"])
         .stdout(Stdio::piped())

@@ -75,5 +75,9 @@
         ),
         // Vase des fonds marins, au-delà du plateau continental.
         (name: "mud",   albedo: (0.26, 0.25, 0.22), texture: Files("mud"), texture_size: 20.0),
+        // Objets (objgen, constantes MAT_BARK…), hors des règles du terrain. Couleur
+        // unie en attendant leurs textures texgen.
+        (name: "bark",      albedo: (0.10, 0.075, 0.055)), // écorce : brun-gris sombre
+        (name: "heartwood", albedo: (0.45, 0.32, 0.18)),   // bois coupé : brun clair
     ],
 )

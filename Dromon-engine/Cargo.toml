@@ -31,7 +31,8 @@ tracing-subscriber = "0.3.23"
 softbuffer = "0.4"
 winit = "0.30.13"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
-gltf = "1.4.1"
+# extras : attributs `_…` (matériaux d'objgen) acceptés, sinon le glTF est invalide.
+gltf = { version = "1.4.1", features = ["extras"] }
 noise = "0.9.0"
 # HashMap à hash non-cryptographique (FxHash) : bien plus rapide que le SipHash par
 # défaut sur des clés entières, pour les caches chauds du mailleur.

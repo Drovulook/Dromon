@@ -2,12 +2,48 @@
 // périodiques, SDF de base. Harnais qui appelle la recette : procgen/objgen.slang.
 #pragma once
 #include "common/noise.slang"
+// Constantes MAT_<NOM> (IDs de materials.ron), écrites par le moteur avant chaque
+// compilation dans work/objgen/include/ (cf. objgen/materials.rs).
+#include "objgen_materials.slang"
 
 // Contrat d'une recette : inclure le harnais (`#include "procgen/objgen.slang"`, qui
 // inclut cette bibliothèque), puis définir, pour p ∈ [-1, 1]³ (repère moteur, z en haut) :
 //   float density(float3 p, uint seed)
 // > 0 = matière, < 0 = vide. Raisonner en SDF (négative dedans) et rendre `-sdf`.
 // Hors du cube [-1, 1]³, le harnais force le vide : le mesh est toujours fermé.
+//
+// Facultatif : matériaux aux sommets du mesh (≠ grille, appelée après le maillage) :
+//   MaterialMix materials(float3 p, uint seed)
+// IDs : constantes `MAT_<NOM>` de materials.ron. Écrire la forme dans une fonction commune
+// appelée par density() et materials() : le recalcul aux sommets est négligeable.
+
+// Matériaux d'un point : 4 entrées au plus, ID 0 = libre. Poids bruts (≥ 0), normalisés
+// par le moteur, qui ne garde que les 3 plus forts. Initialiser par `MaterialMix m = {};`.
+struct MaterialMix {
+  uint4 ids;
+  float4 weights;
+
+  // Ajoute `w` à `id` (cumulé s'il est présent). Plein : remplace le plus faible si `w`
+  // le dépasse. Une entrée libre (poids 0) est toujours la plus faible.
+  [mutating]
+  void add(uint id, float w) {
+    if (id == 0 || !(w > 0.0)) return; // `!(w > 0)` écarte aussi NaN
+    for (int i = 0; i < 4; i++) {
+      if (ids[i] == id) {
+        weights[i] += w;
+        return;
+      }
+    }
+    int weakest = 0;
+    for (int i = 1; i < 4; i++) {
+      if (weights[i] < weights[weakest]) weakest = i;
+    }
+    if (w > weights[weakest]) {
+      ids[weakest] = id;
+      weights[weakest] = w;
+    }
+  }
+};
 
 // Décalage du réseau propre à la graine : bruits indépendants d'une graine à l'autre.
 uint3 seedOffset(uint seed) {

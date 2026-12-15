@@ -42,8 +42,13 @@ pub(in crate::app::engine::renderer) fn run(
     std::fs::create_dir_all(&dir).with_context(|| format!("création de {}", dir.display()))?;
 
     let start = Instant::now();
-    let [surface, normal_ao] =
-        super::common::compile::compile("texgen", recipe, ["surfaceMain", "normalAoMain"], &context.logger)?;
+    let [surface, normal_ao] = super::common::compile::compile(
+        "texgen",
+        recipe,
+        ["surfaceMain", "normalAoMain"],
+        &Default::default(),
+        &context.logger,
+    )?;
     let shaders = gpu::RecipeShaders { surface, normal_ao };
     let compiled = Instant::now();
     let maps = gpu::generate(context, &shaders, size, seed)?;
