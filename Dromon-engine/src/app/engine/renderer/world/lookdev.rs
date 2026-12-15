@@ -8,6 +8,7 @@ use crate::app::engine::renderer::render_resources::{
     MeshLoadOptions, ObjectVertex, RenderObject, Transform,
 };
 use crate::app::engine::renderer::world::World;
+use crate::app::engine::renderer::world::objects::MaterialObject;
 use crate::config::{LookdevParams, ModelSource};
 
 /// Nom du mesh et de la texture du sol dans le `RenderResourceManager`.
@@ -29,17 +30,44 @@ const TEXTURE_SIZE: u32 = 256;
 const LIGHT: u8 = 230;
 const DARK: u8 = 96;
 
+/// Pluie prêtée aux objets posés : pas de carte du monde en lookdev (0 = sec).
+const LOOKDEV_RAIN: f32 = 0.0;
+
 /// Objet du lookdev : le sol ou un asset posé par commande.
 pub(crate) struct LookdevObject {
     /// Stable : un index changerait quand on retire un objet placé avant.
     pub id: u32,
-    pub object: RenderObject,
+    pub model: LookdevModel,
+}
+
+/// Selon le format du modèle : chaque variante a son render system.
+pub(crate) enum LookdevModel {
+    /// glTF ordinaire (ou le sol) : une texture.
+    Textured(RenderObject),
+    /// Matériaux par sommet (objgen).
+    Materials(MaterialObject),
 }
 
 impl World {
+    pub(crate) fn lookdev_textured(&self) -> impl Iterator<Item = &RenderObject> {
+        self.lookdev_objects.iter().filter_map(|o| match &o.model {
+            LookdevModel::Textured(object) => Some(object),
+            LookdevModel::Materials(_) => None,
+        })
+    }
+
+    pub(crate) fn lookdev_material_objects(&self) -> impl Iterator<Item = &MaterialObject> {
+        self.lookdev_objects.iter().filter_map(|o| match &o.model {
+            LookdevModel::Materials(object) => Some(object),
+            LookdevModel::Textured(_) => None,
+        })
+    }
+
     /// Pose le sol et place la caméra face à l'origine. À la place du terrain, dans
     /// `generate_terrain`.
     pub(crate) fn setup_lookdev(&mut self) -> Result<()> {
+        // Objets générés (matériaux par sommet) ; déjà là si on vient du terrain.
+        self.ensure_materials()?;
         self.add_ground()?;
         self.camera.position = Vec3::new(-10.0, -10.0, 6.0);
         self.camera.look_at(Vec3::new(0.0, 0.0, 1.0));
@@ -71,7 +99,6 @@ impl World {
         self.lookdev_world_gen = Some(terrain.world_gen);
         self.water = None;
         self.world_maps = None;
-        self.materials = None;
         self.light.shadow = self.config.render.shadow.static_scene.clone();
         self.bound_camera(None, self.config.debug.camera_unbounded);
         self.setup_lookdev()
@@ -110,11 +137,11 @@ impl World {
         }
         self.lookdev_objects.push(LookdevObject {
             id: GROUND_ID,
-            object: RenderObject::new(
+            model: LookdevModel::Textured(RenderObject::new(
                 self.rrm.get_mesh(GROUND).context("mesh du sol absent")?,
                 self.rrm.get_texture(GROUND).context("texture du sol absente")?,
                 Transform::default(),
-            ),
+            )),
         });
         Ok(())
     }
@@ -146,24 +173,20 @@ impl World {
             self.rrm.add_texture_from_data(DEFAULT_TEXTURE.to_owned(), 1, 1, &texel)?;
         }
         self.rrm.upload_pending()?;
-        // PROVISOIRE (étape B d'Objgen-Materiaux) : retiré avec le rendu de l'étape C.
-        if self.rrm.get_material_mesh(&name).is_some() {
-            bail!(
-                "modèle chargé (matériaux par sommet : cf. logs), mais leur rendu n'existe \
-                 pas encore (Objgen-Materiaux, étape C)"
-            );
-        }
 
-        let id = self.lookdev_next_id;
-        self.lookdev_next_id += 1;
-        self.lookdev_objects.push(LookdevObject {
-            id,
-            object: RenderObject::new(
+        // Le chargeur range le mesh dans l'un des deux caches selon son format.
+        let model = if let Some(mesh) = self.rrm.get_material_mesh(&name) {
+            LookdevModel::Materials(MaterialObject { mesh, transform, rain: LOOKDEV_RAIN })
+        } else {
+            LookdevModel::Textured(RenderObject::new(
                 self.rrm.get_mesh(&name).context("mesh de l'asset absent")?,
                 self.rrm.get_texture(DEFAULT_TEXTURE).context("texture par défaut absente")?,
                 transform,
-            ),
-        });
+            ))
+        };
+        let id = self.lookdev_next_id;
+        self.lookdev_next_id += 1;
+        self.lookdev_objects.push(LookdevObject { id, model });
         Ok(id)
     }
 

@@ -49,7 +49,7 @@ pub fn has_all_maps(dir: &Path) -> bool {
 
 /// Origine de la texture d'un matériau : le nom désigne un sous-dossier de cartes. Un
 /// dossier absent n'est pas une erreur de config : repli et avertissement au chargement
-/// (cf. `TerrainTextures`).
+/// (cf. `MaterialTextures`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TextureSource {
     /// Couleur unie.
@@ -172,7 +172,7 @@ impl MaterialsConfig {
     }
 
     /// Textures distinctes (hors couleur unie), dans l'ordre de première apparition.
-    /// Leurs couches dans le texture array : `TerrainTextures`, qui sait lesquelles
+    /// Leurs couches dans le texture array : `MaterialTextures`, qui sait lesquelles
     /// ont pu être chargées.
     pub fn textures(&self) -> Vec<&TextureSource> {
         let mut textures = Vec::new();

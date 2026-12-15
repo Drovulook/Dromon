@@ -4,6 +4,7 @@
 #include "lib/atmosphere.slang"
 #include "lib/water.slang"
 #include "lib/materials.slang"
+#include "lib/material_shading.slang"
 #include "lib/tonemap.slang"
 #include "lib/chunk_seam.slang"
 
@@ -40,15 +41,6 @@ struct VSOutput {
   // perte : IDs < 256 (`MAX_MATERIALS`), poids déjà sur 8 bits dans le vertex buffer.
   nointerpolation uint materialIds;
   nointerpolation uint materialWeights;
-}
-
-// Trois octets → un `uint` (x dans l'octet de poids faible).
-uint packBytes(uint3 b) {
-  return b.x | (b.y << 8) | (b.z << 16);
-}
-
-uint3 unpackBytes(uint p) {
-  return uint3(p & 0xFFu, (p >> 8) & 0xFFu, (p >> 16) & 0xFFu);
 }
 
 [shader("vertex")]
@@ -100,11 +92,10 @@ float4 terrainFragMain(VSOutput vertIn, float3 bary : SV_Barycentrics) : SV_Targ
   SurfacePoint s = surfacePoint(vertIn.worldPos, ddx(vertIn.worldPos), ddy(vertIn.worldPos));
   uint4 vIds[3];
   float4 vWeights[3];
-  for (int v = 0; v < 3; v++) {
-    vIds[v] = uint4(unpackBytes(GetAttributeAtVertex(vertIn.materialIds, v)), 0);
-    float3 w = float3(unpackBytes(GetAttributeAtVertex(vertIn.materialWeights, v)));
-    vWeights[v] = float4(w * (1.0 / 255.0), 0.0);
-  }
+  for (int v = 0; v < 3; v++)
+    unpackVertexMaterials(GetAttributeAtVertex(vertIn.materialIds, v),
+                          GetAttributeAtVertex(vertIn.materialWeights, v), vIds[v],
+                          vWeights[v]);
 
   // Fond marin noyé (transmission sous MIN_SEABED_VISIBILITY) : sa couleur n'atteint
   // plus l'œil, ni matériaux ni éclairage ; `underwater` n'en garde que l'eau diffusée.
@@ -123,18 +114,7 @@ float4 terrainFragMain(VSOutput vertIn, float3 bary : SV_Barycentrics) : SV_Targ
     // Ombre : normale géométrique (biais de pente) ; éclairage : normale de détail.
     shadow = computeShadow(vertIn.worldPos, N, NdotL);
     shadowDone = true;
-    float3 Nd = surface.normal;
-    // Ambiant = lumière indirecte du ciel, légèrement bleutée. MULTIPLIÉ par la
-    // couleur du matériau (et non ajouté) : les zones à l'ombre gardent leur teinte
-    // (vert foncé naturel) au lieu d'être délavées vers un gris blanchâtre.
-    // Ambiant hémisphérique : une face voit d'autant plus de ciel qu'elle est tournée
-    // vers le haut ; le reste de son hémisphère voit le sol, plus sombre.
-    float skyFactor = saturate(Nd.z); // 1 = face au ciel, 0 = face au sol; on peut aussi utiliser N.z * 0.5 + 0.5
-    float3 ambient = lerp(skyAmbient * ubo.ambient.w, skyAmbient, skyFactor);
-    // AO des textures : sur l'ambiant seul (ciel caché au fond des creux) ; le direct
-    // est déjà modulé par la normale de détail et l'ombre.
-    ambient *= lerp(1.0, surface.ao, textureAoStrength());
-    color = surface.albedo * (ambient + lightCol * max(dot(Nd, L), 0.0) * shadow);
+    color = shadeSurface(surface, L, lightCol, shadow);
   }
 
   // Sous la mer : absorbé et noyé dans la couleur de l'eau.

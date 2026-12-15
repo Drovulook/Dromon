@@ -3,6 +3,7 @@ mod day_night;
 pub(crate) mod game_clock;
 pub(crate) mod light;
 mod lookdev;
+pub(crate) mod objects;
 pub(crate) mod stars;
 pub(crate) mod terrain;
 pub(crate) mod water;
@@ -212,9 +213,9 @@ impl World {
         })
     }
 
-    /// Hot reload `Materials` et `TerrainTextures` : table GPU des matériaux d'après
-    /// `config.materials`, et textures du terrain si `reload_textures`. Sans terrain, rien
-    /// à faire : la table naît avec lui.
+    /// Hot reload `Materials` et `MaterialTextures` : table GPU des matériaux d'après
+    /// `config.materials`, et leurs textures si `reload_textures`. Sans table (ni
+    /// terrain ni lookdev), rien à faire : elle sera créée depuis la config courante.
     pub(crate) fn hot_reload_materials(&mut self, reload_textures: bool) -> Result<()> {
         let Some(materials) = self.materials.as_mut() else {
             return Ok(());
@@ -238,7 +239,10 @@ impl World {
         if let Some(world_maps) = self.world_maps.as_ref() {
             world_maps.record_upload(&self.rrm.texture_handler, command_buffer)?;
         }
-        if let Some(materials) = self.materials.as_ref() {
+        // Gardée d'une bascule du lookdev à l'autre : déjà envoyée, staging libéré.
+        if let Some(materials) = self.materials.as_ref()
+            && materials.needs_upload()
+        {
             materials.record_upload(&self.rrm.texture_handler, command_buffer)?;
         }
         self.rrm.initialize(command_buffer)

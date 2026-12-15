@@ -16,15 +16,15 @@ struct Material {
 [[vk::binding(0, 4)]]
 StructuredBuffer<Material> materials;
 
-// Textures du terrain (cf. `TerrainTextures`) : couche = textureParams.x,
+// Textures des matériaux (cf. `MaterialTextures`) : couche = textureParams.x,
 // rgb = albédo (décodé sRGB → linéaire), a = hauteur du relief.
 [[vk::binding(1, 4)]]
-Sampler2DArray terrainTextures;
+Sampler2DArray materialAlbedoMaps;
 
 // Mêmes couches, linéaire : rg = normale x, y (espace tangent, NormalGL ; z à
 // reconstruire), b = AO.
 [[vk::binding(2, 4)]]
-Sampler2DArray terrainNormals;
+Sampler2DArray materialNormalMaps;
 
 // Albédo du matériau `id` sous `precipitation` (normalisées, cf. `precipitation()`).
 // Même fondu pour tous : un matériau non teinté a `dryAlbedo == albedo`.
@@ -124,7 +124,7 @@ struct Surface {
   float ao;
 };
 
-// Normale d'espace tangent d'un texel de `terrainNormals` (rg = x, y ; z reconstruit,
+// Normale d'espace tangent d'un texel de `materialNormalMaps` (rg = x, y ; z reconstruit,
 // la normale étant unitaire). normal.png est en convention OpenGL (vert = haut de
 // l'image) ; en Vulkan, v croît vers le bas de l'image → vert inversé.
 float3 tangentNormal(float2 rg) {
@@ -141,16 +141,16 @@ Surface triplanarSample(uint layer, float scale, SurfacePoint s, float3 N, float
   // n = normale + AO.
   float4 cx = 0.0, cy = 0.0, cz = 0.0, nx = 0.0, ny = 0.0, nz = 0.0;
   if (w.x > 0.0) {
-    cx = terrainTextures.SampleGrad(float3(p.yz, layer), dx.yz, dy.yz);
-    nx = terrainNormals.SampleGrad(float3(p.yz, layer), dx.yz, dy.yz);
+    cx = materialAlbedoMaps.SampleGrad(float3(p.yz, layer), dx.yz, dy.yz);
+    nx = materialNormalMaps.SampleGrad(float3(p.yz, layer), dx.yz, dy.yz);
   }
   if (w.y > 0.0) {
-    cy = terrainTextures.SampleGrad(float3(p.xz, layer), dx.xz, dy.xz);
-    ny = terrainNormals.SampleGrad(float3(p.xz, layer), dx.xz, dy.xz);
+    cy = materialAlbedoMaps.SampleGrad(float3(p.xz, layer), dx.xz, dy.xz);
+    ny = materialNormalMaps.SampleGrad(float3(p.xz, layer), dx.xz, dy.xz);
   }
   if (w.z > 0.0) {
-    cz = terrainTextures.SampleGrad(float3(p.xy, layer), dx.xy, dy.xy);
-    nz = terrainNormals.SampleGrad(float3(p.xy, layer), dx.xy, dy.xy);
+    cz = materialAlbedoMaps.SampleGrad(float3(p.xy, layer), dx.xy, dy.xy);
+    nz = materialNormalMaps.SampleGrad(float3(p.xy, layer), dx.xy, dy.xy);
   }
   float4 f = heightBlendFactors(float4(cx.a, cy.a, cz.a, 0.0), float4(w, 0.0),
                                 projectionBlendDepth());

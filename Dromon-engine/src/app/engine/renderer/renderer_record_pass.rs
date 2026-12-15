@@ -57,7 +57,12 @@ impl Renderer {
                 self.object_render_system.record_shadow_objects(
                     command_buffer,
                     frame_index,
-                    self.world.lookdev_objects.iter().map(|o| &o.object),
+                    self.world.lookdev_textured(),
+                );
+                self.material_object_render_system.record_shadow_objects(
+                    command_buffer,
+                    frame_index,
+                    self.world.lookdev_material_objects(),
                 );
             }
 
@@ -163,8 +168,17 @@ impl Renderer {
                 self.object_render_system.record_render_objects(
                     frame.command_buffer,
                     self.frame_index,
-                    self.world.lookdev_objects.iter().map(|o| &o.object),
+                    self.world.lookdev_textured(),
                 );
+                // Table créée avec le lookdev (`ensure_materials`) : toujours là ici.
+                if let Some(materials) = self.world.materials.as_ref() {
+                    self.material_object_render_system.record_render_objects(
+                        frame.command_buffer,
+                        self.frame_index,
+                        materials,
+                        self.world.lookdev_material_objects(),
+                    );
+                }
             }
 
             // Les cartes du monde sont créées avec le terrain (`generate_terrain`).

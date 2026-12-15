@@ -3,7 +3,7 @@ mod material_vertex;
 mod object_mesh;
 mod object_mesh_handler;
 mod terrain_mesh;
-mod terrain_textures;
+mod material_textures;
 // Visible du renderer : texgen y range ses storage images.
 pub(super) mod texture;
 mod texture_handler;

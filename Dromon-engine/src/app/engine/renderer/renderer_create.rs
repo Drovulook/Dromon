@@ -2,7 +2,8 @@
 
 use super::descriptors::DescriptorHandler;
 use super::render_systems::{
-    ObjectRenderSystem, SkyRenderSystem, TerrainRenderSystem, WaterRenderSystem,
+    MaterialObjectRenderSystem, ObjectRenderSystem, SkyRenderSystem, TerrainRenderSystem,
+    WaterRenderSystem,
 };
 use super::screenshot::Screenshots;
 use super::shadow_map::ShadowMap;
@@ -128,6 +129,17 @@ impl Renderer {
                 polygon_mode,
             )?;
 
+            let material_object_render_system = MaterialObjectRenderSystem::new(
+                context.clone(),
+                descriptor_handler.clone(),
+                swapchain.color_format,
+                swapchain.depth_format,
+                swapchain.msaa_samples,
+                swapchain.extent,
+                shadow_map.format,
+                polygon_mode,
+            )?;
+
             let terrain_render_sytem = TerrainRenderSystem::new(
                 context.clone(),
                 descriptor_handler.clone(),
@@ -184,6 +196,7 @@ impl Renderer {
                 acquire_semaphore_index: 0,
                 frame_command_pool,
                 object_render_system,
+                material_object_render_system,
                 terrain_render_sytem,
                 sky_render_system,
                 water_render_system,

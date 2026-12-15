@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use dromon_engine::config::ModelSource;
+use dromon_engine::config::{MaterialsConfig, ModelSource};
 use dromon_engine::{MeshLoadOptions, RenderObject, Scene, Timer, Transform, World};
 
 // `res/models/<nom>/scene.gltf`.
@@ -21,8 +21,10 @@ impl Scene for ModelSandbox {
             smooth: true,
             normalize: true,
         };
-        rrm.add_mesh("mesh1".to_string(), &model, options)?;
-        rrm.add_mesh("mesh2".to_string(), &model, options)?;
+        // Modèle sans matériaux par sommet : table vide.
+        let materials = MaterialsConfig::default();
+        rrm.add_mesh("mesh1".to_string(), &model, options, &materials)?;
+        rrm.add_mesh("mesh2".to_string(), &model, options, &materials)?;
 
         let render_objects = vec![
             RenderObject::new(

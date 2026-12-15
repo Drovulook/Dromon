@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::app::engine::renderer::buffer::Buffer;
 use crate::app::engine::renderer::descriptors::DescriptorHandler;
-use crate::app::engine::renderer::render_resources::terrain_textures::TerrainTextures;
+use crate::app::engine::renderer::render_resources::material_textures::MaterialTextures;
 use crate::app::engine::renderer::render_resources::texture_handler::TextureHandler;
 use crate::app::engine::renderer::renderer_initialize::submit_one_time;
 use crate::app::engine::rendering_context::RenderingContext;
@@ -85,7 +85,7 @@ pub struct MaterialBuffer {
     staging: Buffer,
     buffer: Buffer,
     size: vk::DeviceSize,
-    textures: TerrainTextures,
+    textures: MaterialTextures,
     pub descriptor_set: vk::DescriptorSet,
 }
 
@@ -97,7 +97,7 @@ impl MaterialBuffer {
         config: &MaterialsConfig,
     ) -> Result<MaterialBuffer> {
         // D'abord les textures : la table a besoin de leurs albédos moyens.
-        let textures = TerrainTextures::new(texture_handler, config)?;
+        let textures = MaterialTextures::new(texture_handler, config)?;
         let (staging, buffer, size) = create_buffers(context, &gpu_table(config, &textures))?;
         let descriptor_set = descriptor_handler.create_materials_descriptor_set(
             buffer.buffer,
@@ -139,7 +139,7 @@ impl MaterialBuffer {
         reload_textures: bool,
     ) -> Result<()> {
         let mut textures = if reload_textures {
-            Some(TerrainTextures::new(texture_handler, config)?)
+            Some(MaterialTextures::new(texture_handler, config)?)
         } else {
             None
         };
@@ -181,10 +181,15 @@ impl MaterialBuffer {
     pub fn release_texture_staging(&mut self) {
         self.textures.release_texture_staging();
     }
+
+    /// Vrai tant que `record_upload` reste à faire (staging de démarrage présent).
+    pub fn needs_upload(&self) -> bool {
+        self.textures.needs_upload()
+    }
 }
 
 /// Table GPU, indexée par ID : air, `config` dans l'ordre, puis debug.
-fn gpu_table(config: &MaterialsConfig, textures: &TerrainTextures) -> Vec<GpuMaterial> {
+fn gpu_table(config: &MaterialsConfig, textures: &MaterialTextures) -> Vec<GpuMaterial> {
     let air = GpuMaterial::plain(Vec4::ZERO);
     let debug = GpuMaterial::plain(Vec4::new(1.0, 0.0, 1.0, 0.0));
     let materials: Vec<GpuMaterial> = std::iter::once(air)

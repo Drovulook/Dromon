@@ -1,6 +1,6 @@
 //! Application d'un changement de config au `Renderer` (cf. `engine/hot_reload/`).
 
-use super::render_systems::{ObjectRenderSystem, TerrainRenderSystem};
+use super::render_systems::{MaterialObjectRenderSystem, ObjectRenderSystem, TerrainRenderSystem};
 use super::shadow_map::ShadowMap;
 use super::{Renderer, polygon_mode};
 use crate::app::engine::hot_reload::{Reload, Reloads};
@@ -38,7 +38,7 @@ impl Renderer {
         // doit rester celle de l'`Engine` quel que soit le rechargement.
         self.world.config = config;
         // Après le remplacement : matériaux, génération et lookdev lisent `world.config`.
-        let reload_textures = reloads.contains(Reload::TerrainTextures);
+        let reload_textures = reloads.contains(Reload::MaterialTextures);
         if reload_textures || reloads.contains(Reload::Materials) {
             self.world.hot_reload_materials(reload_textures)?;
         }
@@ -88,6 +88,16 @@ impl Renderer {
             self.shadow_map.format,
             polygon_mode,
         )?;
+        let material_object_render_system = MaterialObjectRenderSystem::new(
+            self.context.clone(),
+            self.descriptor_handler.clone(),
+            self.swapchain.color_format,
+            self.swapchain.depth_format,
+            self.swapchain.msaa_samples,
+            self.swapchain.extent,
+            self.shadow_map.format,
+            polygon_mode,
+        )?;
         let terrain_render_sytem = TerrainRenderSystem::new(
             self.context.clone(),
             self.descriptor_handler.clone(),
@@ -102,6 +112,7 @@ impl Renderer {
         // par le remplacement (Drop).
         unsafe { self.context.device.device_wait_idle()? };
         self.object_render_system = object_render_system;
+        self.material_object_render_system = material_object_render_system;
         self.terrain_render_sytem = terrain_render_sytem;
         Ok(())
     }

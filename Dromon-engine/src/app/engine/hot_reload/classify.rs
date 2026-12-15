@@ -29,8 +29,8 @@ pub(crate) enum Reload {
     MacroMap,
     /// Table GPU des matériaux (SSBO). Les IDs, eux, relèvent de `Terrain`.
     Materials,
-    /// Texture arrays du terrain, puis la table (elle porte leurs albédos moyens).
-    TerrainTextures,
+    /// Texture arrays des matériaux, puis la table (elle porte leurs albédos moyens).
+    MaterialTextures,
     /// Entrée ou sortie du mode lookdev, ou nouveau sol.
     Lookdev,
 }
@@ -47,7 +47,7 @@ impl Reload {
             | Reload::Terrain
             | Reload::MacroMap
             | Reload::Materials
-            | Reload::TerrainTextures
+            | Reload::MaterialTextures
             | Reload::Lookdev => true,
         }
     }
@@ -205,7 +205,7 @@ pub(crate) fn texture_reloads(engine: &EngineConfig, texture: &str, generated: b
         .iter()
         .any(|s| s.may_read(texture, generated));
     if used {
-        reloads.check("fichiers de texture", &false, &true, Reload::TerrainTextures);
+        reloads.check("fichiers de texture", &false, &true, Reload::MaterialTextures);
     }
     reloads
 }
@@ -219,7 +219,7 @@ fn materials_reloads(old: &MaterialsConfig, new: &MaterialsConfig, out: &mut Rel
     out.check("noms / ordre", &old_names, &new_names, Reload::Terrain);
     out.check("noms / ordre", &old_names, &new_names, Reload::Materials);
     // Couches du texture array = textures de cette liste (moins celles non chargées).
-    out.check("textures", &old.textures(), &new.textures(), Reload::TerrainTextures);
+    out.check("textures", &old.textures(), &new.textures(), Reload::MaterialTextures);
 
     for (old_def, new_def) in materials.iter().zip(&new.materials) {
         let MaterialDef {

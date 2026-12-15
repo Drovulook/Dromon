@@ -22,7 +22,8 @@ pub(crate) mod world;
 
 use crate::app::engine::renderer::descriptors::DescriptorHandler;
 use crate::app::engine::renderer::render_systems::{
-    ObjectRenderSystem, SkyRenderSystem, TerrainRenderSystem, WaterRenderSystem,
+    MaterialObjectRenderSystem, ObjectRenderSystem, SkyRenderSystem, TerrainRenderSystem,
+    WaterRenderSystem,
 };
 use crate::app::engine::renderer::screenshot::Screenshots;
 use crate::app::engine::renderer::shadow_map::ShadowMap;
@@ -54,6 +55,7 @@ pub struct Renderer {
     acquire_semaphore_index: usize,
     frame_command_pool: vk::CommandPool,
     object_render_system: ObjectRenderSystem,
+    material_object_render_system: MaterialObjectRenderSystem,
     terrain_render_sytem: TerrainRenderSystem,
     sky_render_system: SkyRenderSystem,
     water_render_system: WaterRenderSystem,

@@ -24,6 +24,11 @@ slangc $SRC/terrain.slang $OPTS -entry terrainVertMain -stage vertex -o res/shad
 slangc $SRC/terrain.slang $OPTS -entry terrainFragMain -stage fragment -o res/shaders/terrain_frag.spv
 slangc $SRC/terrain.slang $OPTS -entry terrainShadowVertMain -stage vertex -o res/shaders/terrain_shadow_vert.spv
 
+# Objets à matériaux par sommet (modèles d'objgen)
+slangc $SRC/material_object.slang $OPTS -entry materialObjectVertMain -stage vertex -o res/shaders/material_object_vert.spv
+slangc $SRC/material_object.slang $OPTS -entry materialObjectFragMain -stage fragment -o res/shaders/material_object_frag.spv
+slangc $SRC/material_object.slang $OPTS -entry materialObjectShadowVertMain -stage vertex -o res/shaders/material_object_shadow_vert.spv
+
 slangc $SRC/sky.slang $OPTS -entry skyVertMain -stage vertex -o res/shaders/sky_vert.spv
 slangc $SRC/sky.slang $OPTS -entry skyFragMain -stage fragment -o res/shaders/sky_frag.spv
 

@@ -172,7 +172,7 @@ fn same_size(
     (sources, layers)
 }
 
-/// **Textures du terrain** : deux `Texture2DArray` RGBA8 aux mêmes couches, une par
+/// **Textures des matériaux** (terrain et objets générés) : deux `Texture2DArray` RGBA8 aux mêmes couches, une par
 /// texture de `materials.ron` **chargée** (cf. [`Self::layer_of`]).
 /// - `albedo` (`_SRGB`) : rgb = albédo, a = hauteur du relief (mélange par hauteur).
 ///   En `_SRGB`, l'alpha n'est **pas** décodé : la hauteur reste linéaire.
@@ -180,7 +180,7 @@ fn same_size(
 ///
 /// Une texture introuvable ou illisible n'est pas une erreur : le matériau garde sa
 /// couleur unie, avec un avertissement. Chargée au démarrage et au hot reload.
-pub struct TerrainTextures {
+pub struct MaterialTextures {
     albedo: Texture,
     normal: Texture,
     /// Texture de chaque couche, dans l'ordre (vide : seule la couche neutre existe).
@@ -191,7 +191,7 @@ pub struct TerrainTextures {
     startup_staging: Option<[Buffer; 2]>,
 }
 
-impl TerrainTextures {
+impl MaterialTextures {
     pub fn new(texture_handler: &TextureHandler, config: &MaterialsConfig) -> Result<Self> {
         profile!();
         let logger = &texture_handler.logger;
@@ -230,10 +230,10 @@ impl TerrainTextures {
             create(|l| &l.albedo_height, vk::Format::R8G8B8A8_SRGB)?;
         let (normal, normal_staging) = create(|l| &l.normal_ao, vk::Format::R8G8B8A8_UNORM)?;
         texture_handler.logger.info(&format!(
-            "Textures du terrain : {count} couches {width}×{height} (albédo + normales)"
+            "Textures des matériaux : {count} couches {width}×{height} (albédo + normales)"
         ));
 
-        Ok(TerrainTextures {
+        Ok(MaterialTextures {
             albedo,
             normal,
             sources,
@@ -274,7 +274,7 @@ impl TerrainTextures {
         let [albedo_staging, normal_staging] = self
             .startup_staging
             .as_ref()
-            .context("textures du terrain déjà envoyées : staging libéré")?;
+            .context("textures des matériaux déjà envoyées : staging libéré")?;
         texture_handler.initialize(&self.albedo, albedo_staging, command_buffer)?;
         texture_handler.initialize(&self.normal, normal_staging, command_buffer)
     }
@@ -282,5 +282,9 @@ impl TerrainTextures {
     /// Libère le staging. Seulement une fois la passe de transfert **exécutée**.
     pub fn release_texture_staging(&mut self) {
         self.startup_staging = None;
+    }
+
+    pub fn needs_upload(&self) -> bool {
+        self.startup_staging.is_some()
     }
 }

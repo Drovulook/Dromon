@@ -71,13 +71,23 @@ impl World {
             terrain.loaded_mask_size(),
             self.frames_in_flight,
         )?);
-        self.materials = Some(MaterialBuffer::new(
-            self.context.clone(),
-            &self.rrm.texture_handler,
-            &self.descriptor_handler,
-            &self.config.materials,
-        )?);
+        self.ensure_materials()?;
         self.terrain = Some(terrain);
+        Ok(())
+    }
+
+    /// Crée la table des matériaux si elle n'existe pas encore : terrain et objets
+    /// générés la lisent. Gardée ensuite, lookdev compris (`hot_reload_materials` la tient
+    /// à jour) ; envoyée au GPU par `initialize`.
+    pub(crate) fn ensure_materials(&mut self) -> Result<()> {
+        if self.materials.is_none() {
+            self.materials = Some(MaterialBuffer::new(
+                self.context.clone(),
+                &self.rrm.texture_handler,
+                &self.descriptor_handler,
+                &self.config.materials,
+            )?);
+        }
         Ok(())
     }
 

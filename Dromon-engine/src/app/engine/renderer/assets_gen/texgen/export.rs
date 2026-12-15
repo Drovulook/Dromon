@@ -1,5 +1,5 @@
-//! Cartes générées → PNG au format des textures du terrain (lues par
-//! `terrain_textures.rs`) : couleur sRGB, hauteur 16 bits normalisée, normale NormalGL,
+//! Cartes générées → PNG au format des textures des matériaux (lues par
+//! `material_textures.rs`) : couleur sRGB, hauteur 16 bits normalisée, normale NormalGL,
 //! AO.
 
 use super::gpu::GeneratedMaps;
