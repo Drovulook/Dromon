@@ -6,7 +6,7 @@ use crate::app::engine::{
     renderer::{
         descriptors::DescriptorHandler,
         pipelines,
-        render_resources::{MaterialBuffer, TerrainVertex, WorldMaps},
+        render_resources::{MaterialBuffer, MaterialVertex, WorldMaps},
         world::terrain::{
             arenas::TerrainArenas,
             draw_buffers::{DrawBuffers, IndirectDraws},
@@ -22,7 +22,7 @@ pub(crate) struct TerrainRenderSystem {
     pipeline: vk::Pipeline,
     pipeline_layout: vk::PipelineLayout,
     // Pipeline d'ombre du terrain : même `shadow_vert.spv` (position seule), mais
-    // fige le format `TerrainVertex` — donc distincte de celle des objets.
+    // fige le format `MaterialVertex` — donc distincte de celle des objets.
     shadow_pipeline: vk::Pipeline,
 }
 
@@ -60,10 +60,10 @@ impl TerrainRenderSystem {
             // Binding 0 : sommets (par sommet) ; binding 1 : couture du chunk (par
             // instance, désignée par le `first_instance` de chaque commande).
             let bindings = [
-                TerrainVertex::get_binding_description(),
+                MaterialVertex::get_binding_description(),
                 ChunkSeam::binding_description(),
             ];
-            let attributes: Vec<_> = TerrainVertex::get_attribute_descriptions()
+            let attributes: Vec<_> = MaterialVertex::get_attribute_descriptions()
                 .into_iter()
                 .chain(ChunkSeam::attribute_descriptions())
                 .collect();
@@ -93,8 +93,8 @@ impl TerrainRenderSystem {
                 &context.device,
                 shadow_vertex_shader,
                 pipeline_layout,
-                &[TerrainVertex::get_binding_description()],
-                &TerrainVertex::get_attribute_descriptions(),
+                &[MaterialVertex::get_binding_description()],
+                &MaterialVertex::get_attribute_descriptions(),
                 shadow_map_format,
                 vk::PipelineCache::default(),
             )?;

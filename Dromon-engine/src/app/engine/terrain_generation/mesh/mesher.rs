@@ -7,7 +7,7 @@ use crate::app::engine::marching_cubes::tables::{CORNERS, TRI_TABLE};
 use crate::app::engine::terrain_generation::mesh::edge_vertex::edge_vertex;
 use crate::app::engine::terrain_generation::mesh::vertex::{EdgeKey, MaterialCache, NormalCache};
 use crate::app::engine::{
-    renderer::render_resources::{MeshData, TerrainVertex},
+    renderer::render_resources::{MeshData, MaterialVertex},
     terrain_generation::mesh::world_borders::add_mesh_borders,
 };
 use crate::profile;
@@ -78,7 +78,7 @@ pub fn mesh_chunk(terrain: &TerrainSnapshot, lod: u8, coord: IVec2) -> MeshData 
     // à LOD égal. `div_euclid` arrondit vers le bas au multiple de step (sûr si négatif).
     let z_start = z_min.div_euclid(step) * step;
 
-    let mut vertices: Vec<TerrainVertex> = Vec::new();
+    let mut vertices: Vec<MaterialVertex> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
 
     // Normales et matériaux sont coûteux (gradient multi-rayon, règles de placement).

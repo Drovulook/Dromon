@@ -23,7 +23,7 @@ use glam::{IVec2, IVec3, Vec3};
 use rustc_hash::FxHashMap;
 
 use crate::app::engine::{
-    renderer::render_resources::{SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, TerrainVertex},
+    renderer::render_resources::{SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, MaterialVertex},
     terrain_generation::{
         chunk::{CHUNK_SIZE, ISO_LEVEL},
         generation::DensityField,
@@ -92,7 +92,7 @@ pub fn add_transition_cells(
     face: Face,
     step: i32,
     bounds_z: (i32, i32),
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     indices: &mut Vec<u32>,
     trans_map: &mut FxHashMap<EdgeKey, u32>,
     normal_cache: &mut NormalCache,
@@ -216,7 +216,7 @@ fn transition_vertex(
     inward: IVec3,
     face: Face,
     field: &DensityField,
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     trans_map: &mut FxHashMap<EdgeKey, u32>,
     normal_cache: &mut NormalCache,
     surface_materials: &mut MaterialCache,
@@ -273,7 +273,7 @@ fn transition_vertex(
         field.surface_material(q, normal, gradient)
     });
     let idx = vertices.len() as u32;
-    vertices.push(TerrainVertex::new(p, normal, material).with_seam_role(role));
+    vertices.push(MaterialVertex::new(p, normal, material).with_seam_role(role));
     trans_map.insert(key, idx);
     (idx, p + nominal_inset)
 }

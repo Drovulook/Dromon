@@ -1,4 +1,5 @@
 mod material_buffer;
+mod material_vertex;
 mod object_mesh;
 mod object_mesh_handler;
 mod terrain_mesh;
@@ -24,15 +25,17 @@ use crate::app::{
     },
     logger::Logger,
 };
-use crate::config::{Anisotropy, ModelSource};
+use crate::config::{Anisotropy, MaterialsConfig, ModelSource};
 use anyhow::Result;
 use ash::vk;
 pub use material_buffer::MaterialBuffer;
+pub use material_vertex::MaterialVertex;
 pub use object_mesh::{ObjectMesh, ObjectVertex};
+use object_mesh_handler::LoadedMesh;
 pub use object_mesh_handler::MeshLoadOptions;
 use std::{collections::HashMap, sync::Arc};
 pub use terrain_mesh::{
-    MeshData, NoRoom, SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, TerrainMesh, TerrainVertex,
+    MeshData, NoRoom, SEAM_VERTEX_BODY, SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, TerrainMesh,
 };
 use texture::Texture;
 pub use transform::Transform;
@@ -47,6 +50,9 @@ pub struct RenderResourceManager {
     pub meshes: HashMap<String, Arc<ObjectMesh>>,
     /// Meshes pas encore copiés vers le device, vidé par `release_texture_staging`.
     pending_meshes: Vec<Arc<ObjectMesh>>,
+    /// Modèles à matériaux par sommet (objgen) : autre type de sommet, donc autre cache.
+    pub material_meshes: HashMap<String, Arc<ObjectMesh<MaterialVertex>>>,
+    pending_material_meshes: Vec<Arc<ObjectMesh<MaterialVertex>>>,
     pub texture_handler: TextureHandler,
     pub mesh_handler: ObjectMeshHandler,
 }
@@ -64,6 +70,8 @@ impl RenderResourceManager {
             pending_textures: Vec::new(),
             meshes: HashMap::new(),
             pending_meshes: Vec::new(),
+            material_meshes: HashMap::new(),
+            pending_material_meshes: Vec::new(),
             texture_handler: TextureHandler::new(
                 context.clone(),
                 logger.clone(),
@@ -109,19 +117,34 @@ impl RenderResourceManager {
         Ok(())
     }
 
+    /// Charge un modèle dans `meshes` ou, s'il porte des matériaux par sommet, dans
+    /// `material_meshes`. `materials` : table des noms de matériaux.
     pub fn add_mesh(
         &mut self,
         name: String,
         source: &ModelSource,
         options: MeshLoadOptions,
+        materials: &MaterialsConfig,
     ) -> Result<()> {
-        if self.meshes.contains_key(&name) {
+        if self.meshes.contains_key(&name) || self.material_meshes.contains_key(&name) {
             self.logger.warn(&format!("mesh {} already exists", name));
             return Ok(());
         }
-        let model = Arc::new(self.mesh_handler.create_model(&source.resolve()?, options)?);
-        self.pending_meshes.push(model.clone());
-        self.meshes.insert(name, model);
+        match self
+            .mesh_handler
+            .create_model(&source.resolve()?, options, materials)?
+        {
+            LoadedMesh::Plain(mesh) => {
+                let mesh = Arc::new(mesh);
+                self.pending_meshes.push(mesh.clone());
+                self.meshes.insert(name, mesh);
+            }
+            LoadedMesh::Materials(mesh) => {
+                let mesh = Arc::new(mesh);
+                self.pending_material_meshes.push(mesh.clone());
+                self.material_meshes.insert(name, mesh);
+            }
+        }
         Ok(())
     }
 
@@ -150,6 +173,9 @@ impl RenderResourceManager {
         for mesh in &self.pending_meshes {
             self.mesh_handler.initialize(mesh, command_buffer);
         }
+        for mesh in &self.pending_material_meshes {
+            self.mesh_handler.initialize(mesh, command_buffer);
+        }
         Ok(())
     }
 
@@ -158,12 +184,16 @@ impl RenderResourceManager {
     pub fn release_pending(&mut self) {
         self.pending_textures.clear();
         self.pending_meshes.clear();
+        self.pending_material_meshes.clear();
     }
 
     /// Envoie tout de suite les meshes et textures en attente, hors des frames : ajouts
     /// en cours de jeu. Bloquant (quelques ms).
     pub fn upload_pending(&mut self) -> Result<()> {
-        if self.pending_meshes.is_empty() && self.pending_textures.is_empty() {
+        if self.pending_meshes.is_empty()
+            && self.pending_material_meshes.is_empty()
+            && self.pending_textures.is_empty()
+        {
             return Ok(());
         }
         let context = self.mesh_handler.context.clone();
@@ -178,6 +208,10 @@ impl RenderResourceManager {
 
     pub fn get_mesh(&self, name: &str) -> Option<Arc<ObjectMesh>> {
         self.meshes.get(name).cloned()
+    }
+
+    pub fn get_material_mesh(&self, name: &str) -> Option<Arc<ObjectMesh<MaterialVertex>>> {
+        self.material_meshes.get(name).cloned()
     }
 }
 

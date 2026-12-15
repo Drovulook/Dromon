@@ -86,6 +86,7 @@ impl World {
         self.lookdev_objects.clear();
         self.rrm.meshes.remove(GROUND);
         self.rrm.meshes.retain(|name, _| !name.starts_with(MODEL_PREFIX));
+        self.rrm.material_meshes.retain(|name, _| !name.starts_with(MODEL_PREFIX));
         // Avant le terrain : son streaming part de la caméra.
         let params = &self.config.render.camera;
         self.camera
@@ -135,16 +136,23 @@ impl World {
             bail!("lookdev inactif (debug.ron → lookdev.enabled)");
         }
         let name = format!("{MODEL_PREFIX}{source:?}");
-        if self.rrm.get_mesh(&name).is_none() {
+        if self.rrm.get_mesh(&name).is_none() && self.rrm.get_material_mesh(&name).is_none() {
             // Assets : unités, origine et normales du fichier.
             let options = MeshLoadOptions { smooth: false, normalize: false };
-            self.rrm.add_mesh(name.clone(), source, options)?;
+            self.rrm.add_mesh(name.clone(), source, options, &self.config.materials)?;
         }
         if self.rrm.get_texture(DEFAULT_TEXTURE).is_none() {
             let texel = [DEFAULT_GREY, DEFAULT_GREY, DEFAULT_GREY, 255];
             self.rrm.add_texture_from_data(DEFAULT_TEXTURE.to_owned(), 1, 1, &texel)?;
         }
         self.rrm.upload_pending()?;
+        // PROVISOIRE (étape B d'Objgen-Materiaux) : retiré avec le rendu de l'étape C.
+        if self.rrm.get_material_mesh(&name).is_some() {
+            bail!(
+                "modèle chargé (matériaux par sommet : cf. logs), mais leur rendu n'existe \
+                 pas encore (Objgen-Materiaux, étape C)"
+            );
+        }
 
         let id = self.lookdev_next_id;
         self.lookdev_next_id += 1;
@@ -182,6 +190,7 @@ impl World {
         // les frames en vol.
         self.wait_idle()?;
         self.rrm.meshes.retain(|name, _| !name.starts_with(MODEL_PREFIX));
+        self.rrm.material_meshes.retain(|name, _| !name.starts_with(MODEL_PREFIX));
         Ok(before - self.lookdev_objects.len())
     }
 

@@ -1,107 +1,28 @@
 use crate::app::engine::renderer::gpu_memory::arena::ArenaSlice;
 use crate::app::engine::renderer::gpu_memory::staging_ring::StagingRing;
 use crate::app::engine::renderer::world::terrain::arenas::TerrainArenas;
+use super::material_vertex::{EXTRA_CHANNEL, MaterialVertex};
 use crate::app::engine::rendering_context::RenderingContext;
-use crate::app::engine::terrain_generation::{VOXEL_MATERIALS, Voxel};
 use crate::profile;
 use anyhow::Result;
 use ash::vk;
-use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
-use std::mem::offset_of;
 use std::ops::Range;
 use std::sync::Arc;
 
-/// Canaux de matériau d'un sommet : 4 et non [`VOXEL_MATERIALS`] (3), car Vulkan ne
-/// garantit les formats de sommet 8/16 bits qu'en 4 composantes. Le 4ᵉ porte le rôle de
-/// couture ; son poids reste à zéro.
-const VERTEX_MATERIAL_CHANNELS: usize = 4;
-
-// Rôle d'un sommet dans la couture. ⚠ Synchronisés avec `lib/chunk_seam.slang`.
+// Rôle d'un sommet dans la couture, dans le canal libre de `MaterialVertex::material_ids`.
+// Toujours posé explicitement (`with_seam_role`). ⚠ Synchronisés avec `lib/chunk_seam.slang`.
 /// Surface MC : comprimée près d'une face à dalle.
-const SEAM_VERTEX_BODY: u16 = 0;
+pub const SEAM_VERTEX_BODY: u16 = 0;
 /// Jamais déplacé : dalle côté voisin, fond et parois.
 pub const SEAM_VERTEX_FIXED: u16 = 1;
 /// Dalle côté chunk : `+ i` pour la face d'index `i` dans `Face::ALL`.
 pub const SEAM_VERTEX_SLAB_HIGH: u16 = 2;
 
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub struct TerrainVertex {
-    /// Coordonnées monde, avant la déformation de la couture.
-    pub pos: Vec3,
-    pub normal: Vec3, // normale lissée (gradient de densité), pour l'éclairage
-    /// `R16G16B16A16_UINT` : 3 IDs de matériau (indices dans la table GPU), puis le rôle
-    /// de couture.
-    pub material_ids_and_seam_role: [u16; VERTEX_MATERIAL_CHANNELS],
-    /// Poids associés (`R8G8B8A8_UINT`, entiers : le shader les compacte tels quels),
-    /// somme 255.
-    pub weights: [u8; VERTEX_MATERIAL_CHANNELS],
-}
-
-impl TerrainVertex {
-    /// Sommet de rôle [`SEAM_VERTEX_BODY`]. Autre rôle : [`TerrainVertex::with_seam_role`].
-    pub fn new(pos: Vec3, normal: Vec3, voxel: Voxel) -> TerrainVertex {
-        let mut material_ids_and_seam_role = [0; VERTEX_MATERIAL_CHANNELS];
-        let mut weights = [0; VERTEX_MATERIAL_CHANNELS];
-        material_ids_and_seam_role[..VOXEL_MATERIALS].copy_from_slice(&voxel.materials);
-        material_ids_and_seam_role[VOXEL_MATERIALS] = SEAM_VERTEX_BODY;
-        weights[..VOXEL_MATERIALS].copy_from_slice(&voxel.weights);
-        TerrainVertex {
-            pos,
-            normal,
-            material_ids_and_seam_role,
-            weights,
-        }
-    }
-
-    pub fn with_seam_role(mut self, role: u16) -> TerrainVertex {
-        self.material_ids_and_seam_role[VOXEL_MATERIALS] = role;
+/// Couture du terrain : rôle dans le canal libre (cf. [`EXTRA_CHANNEL`]).
+impl MaterialVertex {
+    pub fn with_seam_role(mut self, role: u16) -> MaterialVertex {
+        self.material_ids[EXTRA_CHANNEL] = role;
         self
-    }
-
-    /// Remplace les matériaux par `material` seul (teintes de debug), sans toucher au rôle.
-    pub fn set_material(&mut self, material: u16) {
-        let role = self.material_ids_and_seam_role[VOXEL_MATERIALS];
-        *self = TerrainVertex::new(self.pos, self.normal, Voxel::solid(material))
-            .with_seam_role(role);
-    }
-
-    pub fn get_binding_description() -> vk::VertexInputBindingDescription {
-        vk::VertexInputBindingDescription {
-            binding: 0,
-            stride: std::mem::size_of::<TerrainVertex>() as u32,
-            input_rate: vk::VertexInputRate::VERTEX,
-        }
-    }
-
-    pub fn get_attribute_descriptions() -> [vk::VertexInputAttributeDescription; 4] {
-        [
-            vk::VertexInputAttributeDescription {
-                binding: 0,
-                location: 0,
-                format: vk::Format::R32G32B32_SFLOAT,
-                offset: offset_of!(TerrainVertex, pos) as u32,
-            },
-            vk::VertexInputAttributeDescription {
-                binding: 0,
-                location: 1,
-                format: vk::Format::R32G32B32_SFLOAT,
-                offset: offset_of!(TerrainVertex, normal) as u32,
-            },
-            vk::VertexInputAttributeDescription {
-                binding: 0,
-                location: 2,
-                format: vk::Format::R16G16B16A16_UINT,
-                offset: offset_of!(TerrainVertex, material_ids_and_seam_role) as u32,
-            },
-            vk::VertexInputAttributeDescription {
-                binding: 0,
-                location: 3,
-                format: vk::Format::R8G8B8A8_UINT,
-                offset: offset_of!(TerrainVertex, weights) as u32,
-            },
-        ]
     }
 }
 
@@ -112,7 +33,7 @@ impl TerrainVertex {
 /// re-maillé puis revisité ne repaie donc que l'upload GPU (~50 µs), pas le maillage
 /// (2–10 ms).
 pub struct MeshData {
-    pub vertices: Vec<TerrainVertex>,
+    pub vertices: Vec<MaterialVertex>,
     /// Le corps du chunk (surface, fond, parois), puis les dalles, à la suite.
     pub indices: Vec<u32>,
     /// Plage d'`indices` de la dalle de chaque face, dans l'ordre de `Face::ALL`.
@@ -134,7 +55,7 @@ impl MeshData {
     /// Empreinte RAM approximative, pour le budget du cache. La **capacité** et non la
     /// longueur : c'est ce qui est réellement alloué.
     pub fn byte_size(&self) -> usize {
-        self.vertices.capacity() * size_of::<TerrainVertex>()
+        self.vertices.capacity() * size_of::<MaterialVertex>()
             + self.indices.capacity() * size_of::<u32>()
     }
 }

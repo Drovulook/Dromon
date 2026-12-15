@@ -7,7 +7,7 @@
 #include "lib/tonemap.slang"
 #include "lib/chunk_seam.slang"
 
-// Entrées vertex : `TerrainVertex` côté Rust (locations 0 à 3, par sommet), puis
+// Entrées vertex : `MaterialVertex` côté Rust (locations 0 à 3, par sommet), puis
 // `ChunkSeam` (locations 4 à 6, par instance : celle que désigne `first_instance`).
 struct VSInput {
   float3 inPosition;  // location 0 — coordonnées monde, avant couture

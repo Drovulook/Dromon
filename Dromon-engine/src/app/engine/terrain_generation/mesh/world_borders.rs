@@ -2,7 +2,7 @@ use glam::{IVec2, Vec3};
 
 use crate::config::MeshDebug;
 use crate::app::engine::{
-    renderer::render_resources::{SEAM_VERTEX_FIXED, TerrainVertex},
+    renderer::render_resources::{SEAM_VERTEX_FIXED, MaterialVertex},
     terrain_generation::{
         chunk::CHUNK_SIZE,
         generation::DensityField,
@@ -27,7 +27,7 @@ pub fn add_mesh_borders(
     border_faces: [bool; 4],
     step: i32,
     debug: MeshDebug,
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     indices: &mut Vec<u32>,
     volume_materials: &mut MaterialCache,
 ) {
@@ -107,7 +107,7 @@ pub fn add_mesh_borders(
 /// visibles en coupe sur les parois). `step` = pas du chunk, sur la grille duquel
 /// tombent les coins.
 fn push_quad(
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     indices: &mut Vec<u32>,
     field: &DensityField,
     volume_materials: &mut MaterialCache,
@@ -124,7 +124,7 @@ fn push_quad(
 /// la normale géométrique aille dans le sens de `normal` (même convention que la
 /// surface MC : la face regarde vers l'extérieur/le vide).
 fn push_tri(
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     indices: &mut Vec<u32>,
     field: &DensityField,
     volume_materials: &mut MaterialCache,
@@ -142,7 +142,7 @@ fn push_tri(
     for p in [p0, p1, p2] {
         let material =
             cached_material(volume_materials, p, step, |q| field.volume_material(q, step));
-        vertices.push(TerrainVertex::new(p, normal, material).with_seam_role(SEAM_VERTEX_FIXED));
+        vertices.push(MaterialVertex::new(p, normal, material).with_seam_role(SEAM_VERTEX_FIXED));
     }
     indices.extend_from_slice(&[start, start + 1, start + 2]);
 }

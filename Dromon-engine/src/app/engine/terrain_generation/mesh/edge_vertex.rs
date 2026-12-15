@@ -3,7 +3,7 @@ use rustc_hash::FxHashMap;
 
 use crate::app::engine::{
     marching_cubes::tables::{CORNERS, EDGE_CORNERS},
-    renderer::render_resources::TerrainVertex,
+    renderer::render_resources::{MaterialVertex, SEAM_VERTEX_BODY},
     terrain_generation::{
         chunk::ISO_LEVEL,
         generation::DensityField,
@@ -23,7 +23,7 @@ pub fn edge_vertex(
     step: i32,
     corner_d: &[f32; 8],
     field: &DensityField,
-    vertices: &mut Vec<TerrainVertex>,
+    vertices: &mut Vec<MaterialVertex>,
     vertex_map: &mut FxHashMap<EdgeKey, u32>,
     normal_cache: &mut NormalCache,
     surface_materials: &mut MaterialCache,
@@ -73,7 +73,7 @@ pub fn edge_vertex(
         field.surface_material(q, normal, field.edge_macro_gradient(a, b, t, step))
     });
     let idx = vertices.len() as u32;
-    vertices.push(TerrainVertex::new(p, normal, material));
+    vertices.push(MaterialVertex::new(p, normal, material).with_seam_role(SEAM_VERTEX_BODY));
     vertex_map.insert(key, idx);
     idx
 }

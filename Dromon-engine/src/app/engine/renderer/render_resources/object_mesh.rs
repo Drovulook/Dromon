@@ -54,10 +54,12 @@ impl ObjectVertex {
     }
 }
 
-pub struct ObjectMesh {
+/// Mesh d'un objet, de sommets `V` : `ObjectVertex` (glTF ordinaire, texture) ou
+/// `MaterialVertex` (objgen, matériaux par sommet).
+pub struct ObjectMesh<V = ObjectVertex> {
     context: Arc<RenderingContext>,
 
-    pub vertices: Vec<ObjectVertex>,
+    pub vertices: Vec<V>,
     pub vertex_staging_buffer: Buffer, // HACK: à terme, il faudra que ce buffer soit temporairement
     // détenu par le handler, puis supprimé à la fin de initialize
     pub vertex_buffer: Buffer,
@@ -67,16 +69,16 @@ pub struct ObjectMesh {
     pub index_buffer: Buffer,
 }
 
-impl ObjectMesh {
+impl<V> ObjectMesh<V> {
     pub fn new(
         context: Arc<RenderingContext>,
-        vertices: Vec<ObjectVertex>,
+        vertices: Vec<V>,
         vertex_staging_buffer: Buffer,
         vertex_buffer: Buffer,
         indices: Vec<u32>,
         index_staging_buffer: Buffer,
         index_buffer: Buffer,
-    ) -> ObjectMesh {
+    ) -> Self {
         ObjectMesh {
             context,
             vertices,

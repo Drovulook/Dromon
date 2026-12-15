@@ -2,7 +2,7 @@
 //! par tous les chunks (cf. vault, Architecture/Batching.md).
 
 use crate::app::engine::renderer::gpu_memory::arena::Arena;
-use crate::app::engine::renderer::render_resources::TerrainVertex;
+use crate::app::engine::renderer::render_resources::MaterialVertex;
 use crate::app::engine::rendering_context::RenderingContext;
 use anyhow::Result;
 use ash::vk;
@@ -15,7 +15,7 @@ const VERTEX_ARENA_BYTES: u64 = 2 << 30;
 const INDEX_ARENA_BYTES: u64 = 1 << 30;
 
 pub struct TerrainArenas {
-    /// En `TerrainVertex`.
+    /// En `MaterialVertex`.
     pub vertices: Arena,
     /// En index `u32`.
     pub indices: Arena,
@@ -23,7 +23,7 @@ pub struct TerrainArenas {
 
 impl TerrainArenas {
     pub fn new(context: &Arc<RenderingContext>) -> Result<Self> {
-        let vertex_size = std::mem::size_of::<TerrainVertex>() as u64;
+        let vertex_size = std::mem::size_of::<MaterialVertex>() as u64;
         let index_size = std::mem::size_of::<u32>() as u64;
         Ok(Self {
             vertices: Arena::new(
