@@ -4,7 +4,7 @@
     // Synchronisation verticale : Fifo (vsync stricte, seul mode garanti), FifoRelaxed,
     // Mailbox (vsync à faible latence), Immediate (sans vsync, pour mesurer les perfs).
     // Repli sur Fifo si le mode n'est pas supporté.
-    present_mode: Fifo,
+    present_mode: Mailbox,
 
     // Affichage des meshes (objets et terrain) : Fill (triangles pleins), Edges (arêtes
     // seules, fil de fer) ou Vertices (sommets seuls, 1 pixel). Lu au démarrage.
@@ -28,12 +28,12 @@
         max_fov_deg: 110.0,
         near: 0.1,
         far: 10000.0,        // distance d'affichage : inutile au-delà de la portée de chargement
-        move_speed: 400.0,  // unités monde par seconde
+        move_speed: 150.0,  // unités monde par seconde
         rotation_sensitivity: 0.002, // radians par pixel de souris
         zoom_speed: 0.05,   // radians de FOV par cran de molette
         boost_factor_rot: 4.0,  // × tant que Alt est maintenue (rotation et zoom)
-        boost_factor_move: 3.8, // × tant que Alt est maintenue (déplacement)
-        slow_factor: 0.2,       // × tant que Shift est maintenue (tout ; se combine avec Alt)
+        boost_factor_move: 4.8, // × tant que Alt est maintenue (déplacement)
+        slow_factor: 0.3,       // × tant que Shift est maintenue (tout ; se combine avec Alt)
     ),
 
     terrain: (

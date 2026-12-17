@@ -32,7 +32,7 @@ pub use material_textures::MaterialTexturesConfig;
 pub use materials::{
     HumidityTint, MaterialDef, MaterialsConfig, TEXTURE_AO, TEXTURE_COLOR, TEXTURE_HEIGHT,
     TEXTURE_MAPS, TEXTURE_NORMAL, TextureSource, generated_texture_dir, has_all_maps,
-    terrain_texture_dir,
+    material_texture_dir,
 };
 pub use models::{
     MODEL_FILE, MODEL_INFO_FILE, ModelSource, available_models, generated_model_dir, model_dir,

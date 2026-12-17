@@ -119,11 +119,11 @@ def screenshot(wait_s: float = 0.0) -> list:
 @mcp.tool()
 def texgen(recipe: str, size: int = 2048, seed: int = 0) -> dict[str, Any]:
     """Génère les textures (couleur, hauteur, normale, AO) de la recette
-    `dev_res/texgen/<recipe>.slang` et les écrit dans `work/texgen/terrain_textures/
-    <recipe>/` (PNG lisibles). Les matériaux en `texture: Generated("<recipe>")` de
-    `config/materials.ron` les rechargent aussitôt. `size` : puissance de 2 de 64 à 4096
-    (2048 = taille des autres textures du terrain, sinon le matériau repasse en couleur
-    unie) ; `seed` : graine passée à la recette. Rend le dossier, la plage de hauteur
+    `dev_res/texgen/<recipe>.slang` et les écrit dans `work/texgen/materials/<recipe>/`
+    (PNG lisibles). Les matériaux en `texture: Generated("<recipe>")` de
+    `config/materials.ron` (terrain et objets) les rechargent aussitôt. `size` : puissance
+    de 2 de 64 à 4096 (2048 = taille des autres textures, sinon le matériau repasse en
+    couleur unie) ; `seed` : graine passée à la recette. Rend le dossier, la plage de hauteur
     brute (unités de tuile) et les durées. Erreur de compilation → message de slangc
     (fichier, ligne). Gèle le jeu le temps de la génération (~1 s)."""
     return call("texgen", timeout=60.0, recipe=recipe, size=size, seed=seed)

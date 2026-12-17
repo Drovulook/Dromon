@@ -1,4 +1,4 @@
-// Table des matériaux du terrain (cf. `MaterialsConfig`).
+// Table des matériaux du terrain et des objets générés (cf. `MaterialsConfig`).
 // L'ID d'un matériau = sa position + 1 (0 = air, réservé) ; le code les désigne par
 // leur `name` : l'ordre est libre. Une propriété absente prend sa valeur par défaut.
 //
@@ -11,9 +11,9 @@
 //   sous ~0,10 (règles, `DESERT_EDGE`) : l'herbe doit être sèche avant.
 // texture : dossier de cartes (color.png, height.png, normal.png, ao.png), partageable
 //   entre matériaux. Nom en [a-z0-9_-].
-//   Files("x")     : res/textures/terrain_textures/x/
-//   Generated("x") : work/texgen/terrain_textures/x/ (commande `texgen recipe=x`), à
-//                    défaut res/textures/terrain_textures/x/
+//   Files("x")     : res/textures/materials/x/
+//   Generated("x") : work/texgen/materials/x/ (commande `texgen recipe=x`), à
+//                    défaut res/textures/materials/x/
 //   None (défaut)  : couleur unie
 //   Dossier introuvable ou illisible : couleur unie, avec un avertissement dans les logs.
 // texture_size : côté d'une répétition de la texture, en voxels (défaut 10).

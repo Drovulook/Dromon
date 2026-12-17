@@ -1,7 +1,7 @@
 //! **Texgen** : textures générées par compute shader depuis une recette Slang de l'app
 //! (`<app>/dev_res/texgen/<nom>.slang`, harnais `dev_res/shaders/procgen/texgen.slang`).
 //! [`run`] : compilation (`slangc`) → 2 passes GPU → PNG dans
-//! `work/texgen/terrain_textures/<nom>/`, lu par les matériaux en `Generated("<nom>")`.
+//! `work/texgen/materials/<nom>/`, lu par les matériaux en `Generated("<nom>")`.
 
 mod export;
 mod gpu;

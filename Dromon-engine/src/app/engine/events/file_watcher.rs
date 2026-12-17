@@ -1,11 +1,11 @@
 //! Surveillance des fichiers pour le hot reload : configs (`config/*.ron`) et cartes des
-//! textures du terrain, fournies (`res/`) ou générées (`work/texgen/`). Le thread de
+//! textures des matériaux, fournies (`res/`) ou générées (`work/texgen/`). Le thread de
 //! `notify` pousse les événements bruts dans un channel ; l'`Engine` le vide à chaque
 //! frame via [`FileWatcher::poll`].
 
 use crate::AppDirs;
 use crate::app::logger::Logger;
-use crate::config::{TEXTURE_MAPS, generated_texture_dir, terrain_texture_dir};
+use crate::config::{TEXTURE_MAPS, generated_texture_dir, material_texture_dir};
 use anyhow::{Context, Result};
 use notify::event::{AccessKind, AccessMode, ModifyKind, RenameMode};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -24,8 +24,8 @@ pub enum FileChange {
     /// Fichier du dossier `config/` de l'app, ex. `"render.ron"`.
     Config(String),
     /// Texture `name` dont au moins une carte a changé : sous-dossier de
-    /// [`generated_texture_dir`] si `generated`, sinon de [`terrain_texture_dir`].
-    TerrainTexture { name: String, generated: bool },
+    /// [`generated_texture_dir`] si `generated`, sinon de [`material_texture_dir`].
+    MaterialTexture { name: String, generated: bool },
 }
 
 pub struct FileWatcher {
@@ -48,7 +48,7 @@ impl FileWatcher {
             std::fs::canonicalize(AppDirs::get().config()).context("dossier config/")?;
         // Créés au besoin : une app sans terrain texturé (model_sandbox) n'en a pas, et
         // work/texgen/ n'existe qu'après une première génération.
-        let texture_dir = existing_dir(terrain_texture_dir())?;
+        let texture_dir = existing_dir(material_texture_dir())?;
         let generated_dir = existing_dir(generated_texture_dir())?;
 
         let (sender, receiver) = channel();
@@ -118,7 +118,7 @@ impl FileWatcher {
         };
         let texture = texture.to_str()?;
         (!texture.is_empty() && !texture.contains('/') && TEXTURE_MAPS.contains(&name)).then(
-            || FileChange::TerrainTexture {
+            || FileChange::MaterialTexture {
                 name: texture.to_owned(),
                 generated,
             },

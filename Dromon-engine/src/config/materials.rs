@@ -1,4 +1,5 @@
-//! `materials.ron` : la table des matériaux du terrain et leurs propriétés de rendu.
+//! `materials.ron` : la table des matériaux (terrain et objets générés) et leurs
+//! propriétés de rendu.
 //!
 //! L'ID d'un matériau est sa **position dans la liste + 1** (0 = air, réservé). Il n'est
 //! jamais stocké sur disque : le code désigne les matériaux par leur `name`, résolu au
@@ -20,15 +21,15 @@ use crate::AppDirs;
 /// matériaux, puis le debug (255).
 const MAX_MATERIALS: usize = u8::MAX as usize - 1;
 
-/// Textures du terrain fournies (photos, exports) : un sous-dossier par texture, aux
+/// Textures des matériaux fournies (photos, exports) : un sous-dossier par texture, aux
 /// cartes nommées [`TEXTURE_COLOR`], [`TEXTURE_HEIGHT`]…
-pub fn terrain_texture_dir() -> PathBuf {
-    AppDirs::get().res().join("textures/terrain_textures")
+pub fn material_texture_dir() -> PathBuf {
+    AppDirs::get().res().join("textures/materials")
 }
 
-/// Textures du terrain écrites par la commande `texgen`, même disposition.
+/// Textures des matériaux écrites par la commande `texgen`, même disposition.
 pub fn generated_texture_dir() -> PathBuf {
-    AppDirs::get().work().join("texgen/terrain_textures")
+    AppDirs::get().work().join("texgen/materials")
 }
 /// Albédo, sRGB.
 pub const TEXTURE_COLOR: &str = "color.png";
@@ -55,10 +56,10 @@ pub enum TextureSource {
     /// Couleur unie.
     #[default]
     None,
-    /// Texture fournie : `res/textures/terrain_textures/<nom>/`.
+    /// Texture fournie : `res/textures/materials/<nom>/`.
     Files(String),
     /// Texture générée par la commande `texgen recipe=<nom>` :
-    /// `work/texgen/terrain_textures/<nom>/`, à défaut le dossier de même nom de `res/`.
+    /// `work/texgen/materials/<nom>/`, à défaut le dossier de même nom de `res/`.
     Generated(String),
 }
 
@@ -74,16 +75,16 @@ impl TextureSource {
     pub fn candidate_dirs(&self) -> Vec<PathBuf> {
         match self {
             Self::None => Vec::new(),
-            Self::Files(name) => vec![terrain_texture_dir().join(name)],
+            Self::Files(name) => vec![material_texture_dir().join(name)],
             Self::Generated(name) => vec![
                 generated_texture_dir().join(name),
-                terrain_texture_dir().join(name),
+                material_texture_dir().join(name),
             ],
         }
     }
 
     /// Le dossier `name` de [`generated_texture_dir`] (`generated`) ou de
-    /// [`terrain_texture_dir`] fait-il partie de [`Self::candidate_dirs`] ? Sert au hot
+    /// [`material_texture_dir`] fait-il partie de [`Self::candidate_dirs`] ? Sert au hot
     /// reload : un dossier qu'aucune texture ne peut lire ne recharge rien.
     /// ⚠ Synchronisé avec `candidate_dirs`.
     pub fn may_read(&self, name: &str, generated: bool) -> bool {

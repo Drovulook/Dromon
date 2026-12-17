@@ -1,6 +1,7 @@
 // Shader des render objects (modèles 3D texturés).
 // UBO caméra : lib/bindings.slang ; shadow map et computeShadow : lib/shadow.slang.
 #include "lib/shadow.slang"
+#include "lib/lighting.slang"
 #include "lib/tonemap.slang"
 
 // Push constant : matrice « model » + matrice normale (inverse-transposée de la 3x3 du
@@ -68,9 +69,8 @@ float4 fragMain(VSOutput vertIn) : SV_Target {
   float shadow = computeShadow(vertIn.worldPos, N, NdotL);
 
   float3 lightCol = ubo.lightColor.rgb * ubo.lightColor.w;
-  float3 ambient = 0.05 * baseColor;
-  // L'ambiant reste toujours présent → les zones d'ombre ne sont pas noires.
-  float3 color = baseColor * lightCol * NdotL * shadow + ambient;
+  // Ambiant du ciel, multiplié par la couleur : les zones d'ombre gardent leur teinte.
+  float3 color = baseColor * (hemisphereAmbient(N) + lightCol * NdotL * shadow);
 
   return float4(tonemap(color), 1.0);
 }

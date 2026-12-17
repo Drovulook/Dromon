@@ -8,6 +8,7 @@
 struct Stump {
   float body; // SDF du tronc et des racines, écorce comprise
   float cut;  // champ de la coupe : > 0 au-dessus de la face de coupe
+  float depth; // ≈ body, bruitée : < 0 dedans (écorce, puis aubier, cœur au fond)
 };
 
 Stump stump(float3 p, uint seed) {
@@ -71,20 +72,30 @@ Stump stump(float3 p, uint seed) {
              + 0.03 * gradientNoise3(float3(p.xy * 7.0, 0.0), seed + 10u);
   float top = 0.30 - 0.09 * smoothstep(-0.015, 0.015, side);
   // Charnière : échardes verticales entre les deux niveaux.
-  float splinter = max(0.0, 0.5 + 1.4 * gradientNoise3(float3(p.xy * 17.0, 1.5), seed + 11u));
-  top += 0.13 * splinter * exp(-side * side / (0.028 * 0.028));
-  // Cernes, effacés au centre (trop serrés pour la grille).
-  top += 0.0022 * sin(rr * 135.0) * smoothstep(0.03, 0.08, rr);
-  // Fentes de séchage, plus larges vers l'extérieur.
-  for (int i = 0; i < 5; i++) {
+  // Hauteurs variées : quelques grandes échardes, beaucoup de petites, des trous.
+  float sn = gradientNoise3(float3(p.xy * 17.0, 1.5), seed + 11u)
+           + 0.5 * gradientNoise3(float3(p.xy * 6.0, 4.5), seed + 15u);
+  float splinter = max(0.0, 0.2 + 1.3 * sn);
+  top += 0.10 * splinter * splinter * exp(-side * side / (0.03 * 0.03));
+  // Cernes : largeurs inégales (phase bruitée), bois d'été en sillon étroit. Effacés
+  // au centre (trop serrés pour la grille).
+  float ph = rr * 110.0 + 2.5 * gradientNoise3(float3(rr * 9.0, 0.0, 7.5), seed + 16u);
+  float late = pow(0.5 + 0.5 * cos(ph), 6.0);
+  top -= 0.004 * late * smoothstep(0.03, 0.08, rr);
+  // Fentes de séchage : partent de l'écorce vers le cœur, nombre et longueurs variables.
+  int nChecks = 3 + int(4.0 * rc.x);
+  for (int i = 0; i < 6; i++) {
+    if (i >= nChecks) break;
     float3 r = rnd3(seed, 100u + uint(i));
-    float a = 6.2832 * (float(i) + r.x) / 5.0;
+    float a = 6.2832 * (float(i) + 0.8 * r.x) / float(nChecks);
     float2 d = float2(cos(a), sin(a));
     float along = dot(v, d);
-    float across = v.x * d.y - v.y * d.x + 0.02 * gradientNoise3(float3(v * 8.0, 2.5), seed + 12u);
-    float w = 0.006 + 0.03 * max(along, 0.0);
-    float on = smoothstep(0.02, 0.08, along) * smoothstep(0.1, 0.3, along + 0.4 * r.y);
-    top -= 0.08 * on * exp(-across * across / (w * w));
+    float across = v.x * d.y - v.y * d.x + 0.025 * gradientNoise3(float3(v * 7.0, 2.5 + float(i)), seed + 12u);
+    float w = 0.004 + 0.025 * max(along - 0.1, 0.0);
+    // Début de la fente : du cœur (rare) à mi-rayon.
+    float start = lerp(0.0, 0.25, r.y * r.y);
+    float on = smoothstep(start, start + 0.06, along);
+    top -= lerp(0.03, 0.08, r.z) * on * exp(-across * across / (w * w));
   }
   // Liseré : sillon entre le bois et l'écorce.
   float rim = sdf + 0.06;
@@ -93,6 +104,8 @@ Stump stump(float3 p, uint seed) {
   Stump s;
   s.body = body;
   s.cut = 0.8 * (p.z - top);
+  // Limite cœur/aubier irrégulière (le cœur n'est jamais tout à fait rond).
+  s.depth = body + 0.02 * gradientNoise3(float3(v * 5.0, 3.5), seed + 14u);
   return s;
 }
 
@@ -107,8 +120,13 @@ MaterialMix materials(float3 p, uint seed) {
   // Terme du smax qui l'emporte : la coupe → bois, le corps → écorce. ±0.01 ≈ arrondi
   // du smax et écart entre sommets : arête nette.
   float wood = smoothstep(-0.01, 0.01, s.cut - s.body);
+  // Aubier : couronne de ~0,08 sous l'écorce (≈ 20 % du rayon).
+  float heart = smoothstep(-0.12, -0.14, s.depth);
+  // Épaisseur de l'écorce (~3 cm à l'échelle 1), liseré sombre sur la coupe.
+  wood *= smoothstep(-0.025, -0.04, s.depth);
   MaterialMix m = {};
   m.add(MAT_BARK, 1.0 - wood);
-  m.add(MAT_HEARTWOOD, wood);
+  m.add(MAT_HEARTWOOD, wood * heart);
+  m.add(MAT_SAPWOOD, wood * (1.0 - heart));
   return m;
 }

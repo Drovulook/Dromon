@@ -4,7 +4,8 @@
 #include "lib/atmosphere.slang"
 #include "lib/water.slang"
 #include "lib/materials.slang"
-#include "lib/material_shading.slang"
+#include "lib/vertex_materials.slang"
+#include "lib/lighting.slang"
 #include "lib/tonemap.slang"
 #include "lib/chunk_seam.slang"
 

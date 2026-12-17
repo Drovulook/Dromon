@@ -63,16 +63,16 @@ les commentaires d'un fichier avant de le modifier** (unités, bornes, pièges) 
 |---|---|
 | `environment.ron` | ciel, soleil, écoulement du temps, eau |
 | `render.ron` | rendu : vsync, ombres, LOD du terrain, tone mapping, caméra |
-| `materials.ron` | matériaux du terrain : couleurs, textures |
-| `material_rules.ron` | placement des matériaux (pente, côte, neige…) et teintes |
-| `material_textures.ron` | rendu des textures du terrain |
+| `materials.ron` | matériaux du terrain et des objets générés : couleurs, textures |
+| `material_rules.ron` | placement des matériaux sur le terrain (pente, côte, neige…) et teintes |
+| `material_textures.ron` | rendu des textures des matériaux |
 | `world_macro.ron` | carte du monde : graine, taille, continents, climat (régénère tout le terrain) |
 | `world_detail.ron` | relief de détail (régénère le terrain) |
 | `debug.ron` | traces et aides visuelles de développement ; mode `lookdev` |
 
-Textures du terrain (`color.png`, `height.png`, `normal.png`, `ao.png` par dossier),
+Textures des matériaux (`color.png`, `height.png`, `normal.png`, `ao.png` par dossier),
 référencées par `materials.ron` et rechargées à chaud : `Files("x")` →
-`res/textures/terrain_textures/x/` ; `Generated("x")` → `work/texgen/terrain_textures/x/`
+`res/textures/materials/x/` ; `Generated("x")` → `work/texgen/materials/x/`
 (produit par `texgen`), à défaut le dossier de même nom de `res/`. Introuvable → couleur
 unie et `[WARN]` dans les logs.
 
@@ -113,10 +113,13 @@ autour de l'origine (`render.ron`).
 - `object_spawn(model, pos, rotation_deg, scale, generated)` → `id`, avec `model` et
   `generated` repris de `object_models`. Modèle :
   `work/objgen/models/<model>/scene.gltf` (`generated=True`), à défaut
-  `res/models/<model>/scene.gltf`. Unités et origine du fichier conservées ; gris uni en
-  attendant les matériaux. Hors lookdev → erreur.
+  `res/models/<model>/scene.gltf`. Unités et origine du fichier conservées. Modèle à
+  matériaux (cf. « Matériaux d'un objet ») : rendu avec ceux de `materials.ron` ; sinon
+  gris uni. Hors lookdev → erreur.
 - Un modèle déjà chargé n'est **pas relu** : après l'avoir régénéré, `object_clear` puis
-  `object_spawn`.
+  `object_spawn`. Idem après avoir renommé, retiré ou réordonné des matériaux de
+  `materials.ron` (noms résolus au chargement). Couleurs et textures, elles, s'appliquent
+  aussitôt aux objets posés.
 - Cadrer avec `camera_teleport` (ex. `pos=[-6, -6, 3]`, `yaw_deg=45`, `pitch_deg=-15`).
 
 ## Textures procédurales (texgen)
@@ -125,7 +128,7 @@ texture ; le moteur l'exécute sur le GPU (compute shader) et en tire les 4 cart
 
 Boucle de travail :
 1. écrire ou modifier la recette ;
-2. `texgen(recipe="<nom>")` → PNG dans `work/texgen/terrain_textures/<nom>/`. Erreur de
+2. `texgen(recipe="<nom>")` → PNG dans `work/texgen/materials/<nom>/`. Erreur de
    compilation → message de `slangc` (fichier, ligne) : corrige ;
 3. lire les PNG : formes, contraste, et surtout **raccords** (la tuile se répète : le bord
    droit doit continuer le bord gauche) ;
@@ -186,9 +189,62 @@ float density(float3 p, uint seed) { … }  // p ∈ [-1, 1]³, z vers le haut
   taille en jeu se choisit avec le `scale` de `object_spawn`.
 - Un détail plus fin qu'environ deux cellules (`4 / res`) n'est pas représenté.
   Marching Cubes arrondit aussi les arêtes vives.
-- Uniquement une forme : ni couleur ni texture pour l'instant (gris uni).
 - Aucune boucle sans borne : un shader qui ne termine pas fait planter le moteur.
 - Fonctions communes : `dev_res/objgen/lib/*.slang`, comme pour texgen.
+
+### Matériaux d'un objet
+Facultatif : une 2ᵉ fonction dans la même recette donne les matériaux de la surface.
+Le moteur l'évalue aux sommets du mesh, puis mélange à travers les triangles, comme sur
+le terrain. Sans elle : gris uni. Exemple complet : `dev_res/objgen/stump.slang`.
+```slang
+Stump stump(float3 p, uint seed) { … }   // forme commune : grandeurs utiles aux deux
+float density(float3 p, uint seed) { Stump s = stump(p, seed); return …; }
+MaterialMix materials(float3 p, uint seed) {
+  Stump s = stump(p, seed);
+  float wood = smoothstep(-0.01, 0.01, s.cut - s.body);
+  MaterialMix m = {};
+  m.add(MAT_BARK, 1.0 - wood);
+  m.add(MAT_HEARTWOOD, wood);
+  return m;
+}
+```
+- **La forme s'écrit une fois**, dans une fonction commune appelée par `density` et
+  `materials` : les frontières de matériaux suivent alors exactement la géométrie (la
+  coupe de la souche = là où le terme `cut` l'emporte).
+- `MAT_<NOM>` = matériau `<nom>` de `materials.ron`, en majuscules, `-` → `_`. Constantes
+  écrites par le moteur à chaque `objgen` : un nom absent de `materials.ron` → erreur de
+  compilation.
+- Poids bruts ≥ 0, normalisés par le moteur. 4 matériaux au plus par point (`add` évince
+  le plus faible), les 3 plus forts gardés.
+- Une transition n'est pas plus fine que les triangles (~`4 / res` × `scale`) ; pour une
+  arête nette, `smoothstep` étroit comme ci-dessus.
+- Les matériaux sont **figés dans le modèle** : changer `materials()` → relancer
+  `objgen`. Changer la couleur ou la texture d'un matériau dans `materials.ron` :
+  appliqué aussitôt.
+
+### Donner une texture à un objet
+1. **Matériau** : une entrée dans `materials.ron`, groupée avec ceux des objets en fin de
+   liste, ex. `(name: "bark", albedo: (…), texture: Generated("bark"), texture_size: …)`.
+   Pas besoin de règle dans `material_rules.ron` (réservé au terrain).
+2. **Texture** : recette `dev_res/texgen/bark.slang` → `texgen(recipe="bark")` (cf.
+   « Textures procédurales »). Lis les PNG avant d'aller en jeu.
+3. **Objet** : `materials()` utilise `MAT_BARK` → `objgen`, `object_clear`,
+   `object_spawn`, `screenshot` de près **et** à quelques mètres.
+
+Propre aux objets :
+- **Projection triplanaire en repère monde**, pas d'UV : la texture est plaquée selon les
+  3 axes du monde. Elle ne tourne pas avec l'objet : un motif orienté (fibres verticales
+  d'une écorce) reste vertical sur une branche inclinée. Réserve-les aux surfaces
+  verticales, sinon fais des textures isotropes.
+- **Échelle** : `texture_size` en unités monde (1 ≈ 1 m), indépendante du `scale` de
+  l'objet. Les tailles de motifs suivent la convention de `dev_res/texgen/lib/scale.slang`
+  (lis son en-tête), comme pour le terrain.
+- **Relief : mesh ou texture, pas les deux.** Le mesh porte les formes plus grandes que
+  ~`4 / res` × `scale` (sillons de l'écorce de la souche), la texture les détails plus fins
+  (sa hauteur donne la normale). Le même relief dans les deux est compté deux fois.
+- Couleur d'ensemble = `albedo` du matériau ; la texture n'apporte que les variations.
+  Entre deux matériaux, le mélange suit la hauteur des textures (comme sur le terrain).
+- En lookdev, la pluie vaut 0 : un matériau à `humidity_tint` prend sa couleur sèche.
 
 ## Limites actuelles
 - `logs_tail` ne contient que les logs reçus depuis le début de ta session.

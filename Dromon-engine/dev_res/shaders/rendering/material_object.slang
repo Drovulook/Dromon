@@ -1,9 +1,10 @@
 // Shader des objets à matériaux par sommet (modèles d'objgen) : mélange et éclairage
-// du terrain (lib/material_shading.slang), transform par objet. Pas d'eau, pas de
+// du terrain (lib/vertex_materials.slang, lib/lighting.slang), transform par objet. Pas d'eau, pas de
 // couture, pas de brouillard (à ajouter avec le placement dans le monde).
 #include "lib/shadow.slang"
 #include "lib/materials.slang"
-#include "lib/material_shading.slang"
+#include "lib/vertex_materials.slang"
+#include "lib/lighting.slang"
 #include "lib/tonemap.slang"
 
 // ⚠ Disposition synchronisée avec le Rust (material_object_render_system.rs).

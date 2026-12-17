@@ -1,4 +1,4 @@
-//! **Hot reload** : fichiers modifiés (configs `.ron`, textures du terrain) → ce qu'il
+//! **Hot reload** : fichiers modifiés (configs `.ron`, textures des matériaux) → ce qu'il
 //! faut refaire, appliqué à chaud. Le classement des champs vit dans [`classify`] ; ici,
 //! le point d'entrée côté `Engine`, appelé à chaque frame.
 
@@ -22,7 +22,7 @@ impl Engine {
         for change in watcher.poll() {
             match change {
                 FileChange::Config(file) => self.reload_config(&file),
-                FileChange::TerrainTexture { name, generated } => {
+                FileChange::MaterialTexture { name, generated } => {
                     self.reload_texture(&name, generated)
                 }
             }
@@ -51,7 +51,7 @@ impl Engine {
         }
     }
 
-    /// Fichiers d'une texture du terrain modifiés (dossier `texture` des textures
+    /// Fichiers d'une texture de matériau modifiés (dossier `texture` des textures
     /// générées si `generated`, fournies sinon). Ignorés si aucun matériau ne lit ce
     /// dossier.
     fn reload_texture(&mut self, texture: &str, generated: bool) {

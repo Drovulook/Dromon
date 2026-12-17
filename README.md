@@ -66,7 +66,7 @@ with png export,
 
 <p align="center">Models written by the AI agent as Slang density functions</p>
 <p align="center">
-  <img src="screenshots/3d_objects_from_objgen.jpg" width="100%" alt="Mushrooms, tree stump, branch and rocks generated with objgen">
+  <img src="screenshots/3d_objects_from_objgen.jpg" width="100%" alt="Tree stump, log, boulder and trees generated with objgen">
 </p>
 
 ### 3D models

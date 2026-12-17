@@ -1,5 +1,6 @@
 // Conifère (type épicéa) : tronc droit effilé, verticilles de branches tombantes en
 // silhouette conique. Chaque branche porte un plateau d'aiguilles aplati. Sol en z = −0.97.
+// Matériaux : écorce d'épicéa (bois), aiguilles.
 #include "procgen/objgen.slang"
 #include "lib/shapes.slang"
 
@@ -12,7 +13,12 @@ float2 trunkXY(float z, uint seed) {
   return 0.05 * (r.xy - 0.5) * t * t;
 }
 
-float density(float3 p, uint seed) {
+struct Spruce {
+  float wood;    // SDF du tronc et des branches
+  float needles; // SDF des plateaux d'aiguilles
+};
+
+Spruce spruce(float3 p, uint seed) {
   float3 q = p + 0.012 * noiseVec(p * 4.0, seed + 1u);
 
   // ── Tronc ──
@@ -33,11 +39,11 @@ float density(float3 p, uint seed) {
 
   // ── Verticilles ──
   float needles = 1e3;
-  const int TIERS = 11;
+  const int TIERS = 15;
   for (int k = 0; k < TIERS; k++) {
     float h = float(k) / float(TIERS - 1);
     float3 rk = rnd3(seed, 20u + uint(k));
-    float z = lerp(-0.6, 0.88, pow(h, 0.9)) + 0.03 * (rk.x - 0.5);
+    float z = lerp(-0.66, 0.88, pow(h, 0.9)) + 0.03 * (rk.x - 0.5);
     // Rayon du cône, un peu irrégulier d'un étage à l'autre.
     float L = lerp(0.68, 0.07, pow(h, 0.8)) * lerp(0.88, 1.08, rk.y);
     // Une branche monte d'au plus ~0.1 et tombe d'au plus ~0.4 : hors de là, rien.
@@ -46,7 +52,7 @@ float density(float3 p, uint seed) {
     float2 v = q.xy - c;
     if (length(v) > L + 0.15) continue;
 
-    const int M = 6;
+    const int M = 7; // ≤ 8 : indices d'aléa 100 + 8k + j
     for (int j = 0; j < M; j++) {
       float3 r = rnd3(seed, 100u + uint(k) * 8u + uint(j));
       float az = 6.2832 * (float(j) + 0.5 * r.x) / float(M) + 2.39996 * float(k);
@@ -70,7 +76,7 @@ float density(float3 p, uint seed) {
       // Plateau d'aiguilles : même axe, plus épais vers le milieu, aplati en z.
       Chain pad = chainInit();
       // Plateaux minces vers la cime : sinon le haut fait une colonne.
-      float th = min(lerp(0.09, 0.05, h), 0.25 * bl + 0.012);
+      float th = min(lerp(0.10, 0.05, h), 0.25 * bl + 0.012);
       chainAdd(pad, q, a, b1, th * 0.4, th, 0.0);
       chainAdd(pad, q, b1, b2, th, th * 0.9, 0.0);
       chainAdd(pad, q, b2, b3, th * 0.9, th * 0.4, 0.0);
@@ -90,10 +96,28 @@ float density(float3 p, uint seed) {
 
   if (abs(needles) < 0.1) {
     needles += foliageDisp(p, 0.06, seed + 7u);
+    // Rameaux secondaires (~15 cm à l'échelle 8) : bosses nettes sur les plateaux.
+    needles += 0.008 * (cellF1Sq(p * 50.0, seed + 10u) - 0.25);
     // Aiguilles pendantes : stries verticales fines sous les plateaux.
     needles += 0.012 * abs(gradientNoise3(p * float3(48.0, 48.0, 6.0), seed + 9u));
   }
 
-  float sdf = min(wood, needles);
-  return -max(sdf, GROUND - p.z);
+  Spruce s;
+  s.wood = wood;
+  s.needles = needles;
+  return s;
+}
+
+float density(float3 p, uint seed) {
+  Spruce s = spruce(p, seed);
+  return -max(min(s.wood, s.needles), GROUND - p.z);
+}
+
+MaterialMix materials(float3 p, uint seed) {
+  Spruce s = spruce(p, seed);
+  float green = smoothstep(-0.008, 0.008, s.wood - s.needles);
+  MaterialMix m = {};
+  m.add(MAT_SPRUCE_BARK, 1.0 - green);
+  m.add(MAT_NEEDLES, green);
+  return m;
 }
