@@ -19,6 +19,17 @@ use std::cell::Cell;
 /// (`lattice_macro_radius`) : les colonnes lues à ±r retombent sur le treillis.
 const MACRO_LATTICE: i32 = 4;
 
+/// Rayon (voxels) sur lequel la pente macro est mesurée dans un chunk de pas `step` :
+/// `macro_radius` (réglage `slope.macro_radius`) arrondi au multiple le plus proche du pas,
+/// ou de [`MACRO_LATTICE`] aux pas plus fins ; au moins un multiple. Pour 12 : 12 de LOD 0
+/// à 2, 16 à LOD 3 et 4. Écart de rayon invisible à ces distances.
+///
+/// Partagé avec la grille de hauteurs du GPU, dont la marge doit couvrir ce rayon.
+pub fn macro_slope_radius(macro_radius: f64, step: i32) -> i32 {
+    let multiple = step.max(MACRO_LATTICE);
+    ((macro_radius / multiple as f64).round() as i32).max(1) * multiple
+}
+
 /// Vue échantillonnable du champ 3D sur la **région d'un chunk** (plus une marge
 /// « apron » pour les normales). Construite le temps d'un maillage.
 ///
@@ -225,12 +236,9 @@ impl<'a> DensityField<'a> {
         )
     }
 
-    /// `slope.macro_radius` arrondi au multiple de `scale` le plus proche (au moins un
-    /// pas) : 12 de LOD 0 à 2, 16 à LOD 3 et 4. Écart de rayon invisible à ces
-    /// distances.
+    /// Rayon de la pente macro au pas `scale` (cf. [`macro_slope_radius`]).
     fn lattice_macro_radius(&self, scale: i32) -> i32 {
-        let r = self.materials.rules.slope.macro_radius;
-        ((r / scale as f64).round() as i32).max(1) * scale
+        macro_slope_radius(self.materials.rules.slope.macro_radius, scale)
     }
 
     /// Altitude du **toit** du terrain (sommet de la couche pleine) à la colonne

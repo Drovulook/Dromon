@@ -13,7 +13,7 @@ use crate::app::engine::rendering_context::RenderingContext;
 use crate::app::engine::terrain_generation::MacroMap;
 
 /// **Cartes du monde** envoyées au GPU : des grilles de la carte macro, lues par les
-/// shaders (eau, plus tard terrain et ciel) via le set 3.
+/// shaders (eau, génération du terrain, plus tard ciel) via le set 3.
 ///
 /// Statiques : construites depuis la `MacroMap`, envoyées dans la passe de transfert du
 /// démarrage, puis seulement au hot reload de la carte. Seule exception : le masque des
@@ -29,6 +29,9 @@ pub struct WorldMaps {
     /// Binding 2 : chunks installés (`LoadedMask` du terrain), `R8_UNORM`, adressage
     /// torique. **Réécrit en cours de jeu**, contrairement aux autres.
     loaded_chunks: Texture,
+    /// Binding 3 : masque des chaînes de montagnes (`MacroMap::mountains`, ∈ [0, 1]), sur
+    /// la grille de `coast_distance`, `R32_SFLOAT`. Lu par `worldHeight` (compute).
+    mountain_mask: Texture,
     /// Stagings de l'envoi initial, dans l'ordre des bindings ; vidé par
     /// `release_texture_staging`.
     startup_staging: Vec<Buffer>,
@@ -123,6 +126,12 @@ impl WorldMaps {
             vk::Format::R32_SFLOAT,
             bytemuck::cast_slice(map.coast_distance.values()),
         )?;
+        let (mountain_mask, mountain_staging) = texture_handler.create_map_texture(
+            n,
+            n,
+            vk::Format::R32_SFLOAT,
+            bytemuck::cast_slice(map.mountains.values()),
+        )?;
 
         // Les trois champs partagent la grille climatique : entrelacés en RGBA.
         let climate_shape = map.temperature.shape();
@@ -178,7 +187,13 @@ impl WorldMaps {
             coast_distance,
             climate,
             loaded_chunks,
-            startup_staging: vec![coast_staging, climate_staging, loaded_chunks_staging],
+            mountain_mask,
+            startup_staging: vec![
+                coast_staging,
+                climate_staging,
+                loaded_chunks_staging,
+                mountain_staging,
+            ],
             loaded_staging,
             next_staging: 0,
             sampler,
@@ -212,6 +227,7 @@ impl WorldMaps {
                 self.coast_distance.texture_image_view,
                 self.climate.texture_image_view,
                 self.loaded_chunks.texture_image_view,
+                self.mountain_mask.texture_image_view,
             ],
             self.sampler,
         );
@@ -232,7 +248,13 @@ impl WorldMaps {
             !self.startup_staging.is_empty(),
             "cartes du monde déjà envoyées : staging libéré"
         );
-        let textures = [&self.coast_distance, &self.climate, &self.loaded_chunks];
+        // Même ordre que `startup_staging` : `zip` associe chaque texture à son staging.
+        let textures = [
+            &self.coast_distance,
+            &self.climate,
+            &self.loaded_chunks,
+            &self.mountain_mask,
+        ];
         for (texture, staging) in textures.into_iter().zip(&self.startup_staging) {
             texture_handler.initialize(texture, staging, command_buffer)?;
         }

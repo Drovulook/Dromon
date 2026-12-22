@@ -1,5 +1,5 @@
-//! Petits utilitaires Vulkan communs aux générateurs : passe compute à storage buffers,
-//! barrières, relecture.
+//! Petits utilitaires Vulkan pour le compute (générateurs d'assets, terrain) : passe
+//! compute à storage buffers, barrières, relecture.
 
 use crate::app::engine::renderer::buffer::Buffer;
 use crate::app::engine::renderer::pipelines::{create_compute_pipeline, create_shader_module};
@@ -93,8 +93,10 @@ pub(crate) fn copy_to_readback(
 }
 
 /// Une passe compute : un point d'entrée, des storage buffers (set 0, aux bindings
-/// donnés), des push constants. Objets Vulkan détruits ensemble (`Drop`), y compris si
-/// la création échoue en route : les champs encore nuls sont ignorés par Vulkan.
+/// donnés), des push constants, et au besoin un set externe (set 1) : des ressources qui
+/// appartiennent à un autre objet, comme les textures de `WorldMaps`. Objets Vulkan
+/// détruits ensemble (`Drop`), y compris si la création échoue en route : les champs
+/// encore nuls sont ignorés par Vulkan. Le set externe et son layout ne sont pas détruits.
 pub(crate) struct ComputePass {
     context: Arc<RenderingContext>,
     set_layout: vk::DescriptorSetLayout,
@@ -102,15 +104,19 @@ pub(crate) struct ComputePass {
     pipeline: vk::Pipeline,
     pool: vk::DescriptorPool,
     set: vk::DescriptorSet,
+    /// La pipeline déclare un set 1 : chaque `dispatch` doit alors en fournir un.
+    has_external_set: bool,
 }
 
 impl ComputePass {
-    /// `bindings` : un storage buffer par numéro, ⚠ ceux du harnais. `push_size` : taille
-    /// de la struct de push constants, en octets.
+    /// `bindings` : un storage buffer par numéro, ⚠ ceux du shader. `external_layout` :
+    /// layout du set 1, ses bindings doivent inclure l'étage `COMPUTE`. `push_size` :
+    /// taille de la struct de push constants, en octets.
     pub fn new(
         context: &Arc<RenderingContext>,
         spirv: &[u32],
         bindings: &[u32],
+        external_layout: Option<vk::DescriptorSetLayout>,
         push_size: usize,
     ) -> Result<Self> {
         let mut p = Self {
@@ -120,6 +126,7 @@ impl ComputePass {
             pipeline: vk::Pipeline::null(),
             pool: vk::DescriptorPool::null(),
             set: vk::DescriptorSet::null(),
+            has_external_set: external_layout.is_some(),
         };
         let device = &context.device;
 
@@ -143,10 +150,13 @@ impl ComputePass {
             .stage_flags(vk::ShaderStageFlags::COMPUTE)
             .offset(0)
             .size(push_size as u32)];
+        // Le rang dans la liste donne le numéro du set : 0 = le nôtre, 1 = l'externe.
+        // `chain` accepte une `Option` : elle s'itère comme une liste de 0 ou 1 élément.
+        let set_layouts: Vec<_> = std::iter::once(p.set_layout).chain(external_layout).collect();
         p.layout = unsafe {
             device.create_pipeline_layout(
                 &vk::PipelineLayoutCreateInfo::default()
-                    .set_layouts(&[p.set_layout])
+                    .set_layouts(&set_layouts)
                     .push_constant_ranges(&push_ranges),
                 None,
             )?
@@ -188,9 +198,22 @@ impl ComputePass {
     }
 
     /// Enregistre la passe : pipeline, buffers, push constants (`push`, de la taille
-    /// donnée à `new`), puis `groups` groupes de threads.
-    pub fn dispatch<P: Pod>(&self, cb: vk::CommandBuffer, push: &P, groups: UVec3) {
+    /// donnée à `new`), puis `groups` groupes de threads. `external_set` : le set 1, à
+    /// fournir si et seulement si `new` a reçu son layout.
+    pub fn dispatch<P: Pod>(
+        &self,
+        cb: vk::CommandBuffer,
+        external_set: Option<vk::DescriptorSet>,
+        push: &P,
+        groups: UVec3,
+    ) {
+        debug_assert_eq!(
+            external_set.is_some(),
+            self.has_external_set,
+            "set externe : `new` et `dispatch` en désaccord"
+        );
         let device = &self.context.device;
+        let sets: Vec<_> = std::iter::once(self.set).chain(external_set).collect();
         unsafe {
             device.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.pipeline);
             device.cmd_bind_descriptor_sets(
@@ -198,7 +221,7 @@ impl ComputePass {
                 vk::PipelineBindPoint::COMPUTE,
                 self.layout,
                 0,
-                &[self.set],
+                &sets,
                 &[],
             );
             device.cmd_push_constants(

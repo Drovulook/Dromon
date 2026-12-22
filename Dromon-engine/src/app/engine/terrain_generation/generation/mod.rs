@@ -6,4 +6,4 @@ pub mod material;
 pub mod permutation;
 pub mod world_sampler;
 
-pub use density_field::DensityField;
+pub use density_field::{DensityField, macro_slope_radius};

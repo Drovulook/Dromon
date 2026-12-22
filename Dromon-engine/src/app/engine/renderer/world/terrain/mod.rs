@@ -3,6 +3,7 @@ pub(crate) mod culling;
 pub(crate) mod draw_buffers;
 mod generate;
 mod graveyard;
+pub(crate) mod height_compute;
 mod loaded_mask;
 mod mesh_queue;
 pub(crate) mod meshes;

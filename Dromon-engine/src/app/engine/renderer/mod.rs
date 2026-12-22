@@ -2,6 +2,7 @@ mod assets_gen;
 mod buffer;
 pub(crate) mod camera;
 mod commands;
+mod compute;
 mod descriptors;
 mod frustum_culling;
 pub(crate) mod gpu_memory;

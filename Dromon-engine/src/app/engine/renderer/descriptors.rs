@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 /// Nombre de cartes du monde (bindings du set 3). ⚠ Synchronisé avec `WorldMaps` et
 /// `lib/world_maps.slang`.
-pub const WORLD_MAP_COUNT: u32 = 3;
+pub const WORLD_MAP_COUNT: u32 = 4;
 
 pub struct DescriptorHandler {
     context: Arc<RenderingContext>,
@@ -14,7 +14,7 @@ pub struct DescriptorHandler {
     pub texture_descriptor_set_layout: vk::DescriptorSetLayout,
     pub shadow_descriptor_set_layout: vk::DescriptorSetLayout,
     /// Set 3 : les cartes du monde (`WorldMaps`), lues par les vertex et fragment
-    /// shaders. Un binding par carte.
+    /// shaders, et par la génération du terrain (compute). Un binding par carte.
     pub world_maps_descriptor_set_layout: vk::DescriptorSetLayout,
     /// Set 4 : la table des matériaux (`MaterialBuffer`), un SSBO lu par le terrain.
     pub materials_descriptor_set_layout: vk::DescriptorSetLayout,
@@ -167,8 +167,13 @@ impl DescriptorHandler {
                     .binding(binding)
                     .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
                     .descriptor_count(1)
-                    // VERTEX : amortissement des vagues ; FRAGMENT : couleur, écume.
-                    .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)
+                    // VERTEX : amortissement des vagues ; FRAGMENT : couleur, écume ;
+                    // COMPUTE : hauteur du terrain.
+                    .stage_flags(
+                        vk::ShaderStageFlags::VERTEX
+                            | vk::ShaderStageFlags::FRAGMENT
+                            | vk::ShaderStageFlags::COMPUTE,
+                    )
             })
             .collect();
         unsafe {

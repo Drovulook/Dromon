@@ -99,6 +99,7 @@ impl World {
         self.lookdev_world_gen = Some(terrain.world_gen);
         self.water = None;
         self.world_maps = None;
+        self.height_compute = None;
         self.light.shadow = self.config.render.shadow.static_scene.clone();
         self.bound_camera(None, self.config.debug.camera_unbounded);
         self.setup_lookdev()

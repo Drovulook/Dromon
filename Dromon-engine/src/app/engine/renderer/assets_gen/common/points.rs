@@ -6,8 +6,8 @@
 //! - push constants : [`PointsPushConstants`] ;
 //! - `numthreads(64, 1, 1)` ([`WORKGROUP_SIZE`]).
 
-use super::gpu::{ComputePass, copy_to_readback, read_buffer};
 use crate::app::engine::renderer::buffer::Buffer;
+use crate::app::engine::renderer::compute::{ComputePass, copy_to_readback, read_buffer};
 use crate::app::engine::renderer::renderer_initialize::submit_one_time;
 use crate::app::engine::rendering_context::RenderingContext;
 use anyhow::{Result, ensure};
@@ -62,6 +62,7 @@ pub(crate) fn evaluate<T: Pod>(
         context,
         spirv,
         &[POSITIONS_BINDING, RESULTS_BINDING],
+        None,
         std::mem::size_of::<PointsPushConstants>(),
     )?;
     // Lues une seule fois par le shader : visibles du CPU, sans copie vers la mémoire GPU.
@@ -88,7 +89,7 @@ pub(crate) fn evaluate<T: Pod>(
         seed,
     };
     submit_one_time(context, |cb| {
-        pass.dispatch(cb, &push, UVec3::new(groups, 1, 1));
+        pass.dispatch(cb, None, &push, UVec3::new(groups, 1, 1));
         copy_to_readback(&context.device, cb, &results_buffer, &readback, results_bytes);
         Ok(())
     })?;

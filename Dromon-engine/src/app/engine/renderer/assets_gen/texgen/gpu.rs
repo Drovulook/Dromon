@@ -2,8 +2,8 @@
 //! relecture CPU. Tout est créé et détruit à chaque appel (outil, pas boucle de rendu).
 
 use crate::app::engine::renderer::buffer::Buffer;
+use crate::app::engine::renderer::compute::{compute_pipeline, read_buffer};
 use crate::app::engine::renderer::image_layout_state::ImageLayoutState;
-use super::super::common::gpu::{compute_pipeline, read_buffer};
 use crate::app::engine::renderer::render_resources::texture::Texture;
 use crate::app::engine::renderer::renderer_initialize::submit_one_time;
 use crate::app::engine::rendering_context::RenderingContext;

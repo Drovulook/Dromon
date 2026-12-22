@@ -1,0 +1,8 @@
+{
+  "additionalSearchPaths": [
+    "Dromon-engine/dev_res/shaders",
+    "apps/ai_sandbox/dev_res/texgen",
+    "apps/ai_sandbox/dev_res/objgen",
+    "apps/ai_sandbox/work/objgen/include"
+  ]
+}

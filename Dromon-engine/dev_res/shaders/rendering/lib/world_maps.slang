@@ -18,6 +18,9 @@ Sampler2D climateMap;
 [[vk::binding(2, 3)]]
 Sampler2D loadedChunksMap;
 
+// Binding 3 : masque des chaînes de montagnes, lu seulement par la génération du terrain
+// (compute), qui le déclare elle-même.
+
 // ⚠ Synchronisé avec `CHUNK_SIZE` (terrain_generation/chunk).
 static const float CHUNK_SIZE = 64.0;
 

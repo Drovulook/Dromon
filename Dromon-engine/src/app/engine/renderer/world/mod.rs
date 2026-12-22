@@ -17,6 +17,7 @@ use crate::app::engine::renderer::world::atmosphere::Atmosphere;
 use crate::app::engine::renderer::world::light::{DirectionalLight, sun_direction};
 use crate::app::engine::renderer::world::stars::{Stars, world_to_sky};
 use crate::app::engine::renderer::world::terrain::Terrain;
+use crate::app::engine::renderer::world::terrain::height_compute::HeightCompute;
 use crate::app::engine::renderer::world::water::Water;
 use crate::app::{
     engine::{
@@ -59,6 +60,9 @@ pub struct World {
     pub(crate) water: Option<Water>,
     /// Cartes du monde pour les shaders (set 3), créées avec le terrain.
     pub(crate) world_maps: Option<WorldMaps>,
+    /// Hauteurs du terrain calculées sur GPU, créé avec le terrain. Hors de `Terrain`, qui
+    /// est recréé à chaque hot reload : ni la pipeline ni les buffers n'ont à l'être.
+    pub(crate) height_compute: Option<HeightCompute>,
     /// Table des matériaux pour les shaders (set 4), créée avec le terrain.
     pub(crate) materials: Option<MaterialBuffer>,
     /// Pour créer le set des cartes du monde au moment du `setup`.
@@ -112,6 +116,7 @@ impl World {
             terrain: None,
             water: None,
             world_maps: None,
+            height_compute: None,
             materials: None,
             descriptor_handler,
             context,

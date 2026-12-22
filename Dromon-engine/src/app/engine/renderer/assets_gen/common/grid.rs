@@ -6,8 +6,8 @@
 //! - push constants : [`GridPushConstants`] ;
 //! - `numthreads(4, 4, 4)` ([`WORKGROUP_SIZE`]).
 
-use super::gpu::{ComputePass, copy_to_readback, read_buffer};
 use crate::app::engine::renderer::buffer::Buffer;
+use crate::app::engine::renderer::compute::{ComputePass, copy_to_readback, read_buffer};
 use crate::app::engine::renderer::renderer_initialize::submit_one_time;
 use crate::app::engine::rendering_context::RenderingContext;
 use anyhow::{Result, ensure};
@@ -77,6 +77,7 @@ pub(crate) fn evaluate(
         context,
         spirv,
         &[GRID_BINDING],
+        None,
         std::mem::size_of::<GridPushConstants>(),
     )?;
     let grid_buffer = Buffer::new(
@@ -96,7 +97,7 @@ pub(crate) fn evaluate(
     };
     let groups = spec.dims.map(|n| n.div_ceil(WORKGROUP_SIZE));
     submit_one_time(context, |cb| {
-        pass.dispatch(cb, &push, groups);
+        pass.dispatch(cb, None, &push, groups);
         copy_to_readback(
             &context.device,
             cb,

@@ -15,6 +15,7 @@ use crate::{
                     terrain::{
                         Terrain, arenas::TerrainArenas, culling::VisibleSet,
                         draw_buffers::DrawBuffers, graveyard::Graveyard,
+                        height_compute::HeightCompute,
                         loaded_mask::LoadedMask, mesh_queue::MeshQueue, meshes::InstalledChunks,
                     },
                     water::Water,
@@ -70,6 +71,12 @@ impl World {
             terrain.source.macro_map(),
             terrain.loaded_mask_size(),
             self.frames_in_flight,
+        )?);
+        self.height_compute = Some(HeightCompute::new(
+            &self.context,
+            self.descriptor_handler.world_maps_descriptor_set_layout,
+            config,
+            terrain.source.macro_map().shape(),
         )?);
         self.ensure_materials()?;
         self.terrain = Some(terrain);
@@ -139,6 +146,10 @@ impl World {
             }
             // Le GPU garde le masque de l'ancien terrain : on envoie celui, vide, du nouveau.
             _ => terrain.loaded_mask.force_upload(),
+        }
+        // GPU déjà attendu plus haut : aucune frame ne lit les anciens réglages.
+        if let Some(height_compute) = self.height_compute.as_ref() {
+            height_compute.upload_params(config, terrain.source.macro_map().shape())?;
         }
         let water_distance = self.water_distance();
         if let Some(water) = self.water.as_mut() {
