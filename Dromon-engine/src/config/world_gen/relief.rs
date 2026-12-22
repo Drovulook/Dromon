@@ -3,6 +3,10 @@
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 
+/// Points du profil côtier au plus : le GPU les reçoit dans un tableau de taille fixe.
+/// ⚠ = `MAX_COAST_POINTS` de `terrain/lib/world_height.slang`.
+pub const MAX_COAST_POINTS: usize = 16;
+
 /// Altitude de base selon la distance à la côte `d` (voxels, > 0 terre).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -30,6 +34,11 @@ impl CoastProfile {
     pub(super) fn validate(&self) -> Result<()> {
         let p = &self.points;
         ensure!(!p.is_empty(), "coast.points ne doit pas être vide");
+        ensure!(
+            p.len() <= MAX_COAST_POINTS,
+            "coast.points : {} points, au plus {MAX_COAST_POINTS}",
+            p.len()
+        );
         ensure!(
             p.windows(2).all(|w| w[0].0 < w[1].0),
             "coast.points : les distances doivent être strictement croissantes"

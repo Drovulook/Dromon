@@ -17,7 +17,7 @@
     // assets. Rechargé à chaud ; en sortant, le terrain est recréé, les objets posés
     // retirés et la caméra remise à sa pose de départ (render.ron).
     lookdev: (
-        enabled: true,
+        enabled: false,
         ground_size: 200.0, // côté du sol, centré sur l'origine
     ),
 )

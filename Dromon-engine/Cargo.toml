@@ -34,6 +34,10 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 # extras : attributs `_…` (matériaux d'objgen) acceptés, sinon le glTF est invalide.
 gltf = { version = "1.4.1", features = ["extras"] }
 noise = "0.9.0"
+# Reproduisent la table de permutation de `noise` pour le GPU (generation/permutation.rs).
+# ⚠ Épinglées sur les versions qu'utilise `noise` 0.9 : un autre mélange = autre monde.
+rand = "=0.8.6"
+rand_xorshift = "=0.3.0"
 # HashMap à hash non-cryptographique (FxHash) : bien plus rapide que le SipHash par
 # défaut sur des clés entières, pour les caches chauds du mailleur.
 rustc-hash = "2"

@@ -44,7 +44,7 @@ pub use render::{
 };
 pub use world_gen::{
     BaseNoise, ClimateParams, CoastProfile, ContinentParams, HeightParams, HillsCoastParams,
-    MountainParams,
+    MAX_COAST_POINTS, MountainParams,
     OctaveNoise, WorldDetailConfig, WorldGenConfig, WorldMacroConfig, WorldShape,
 };
 
