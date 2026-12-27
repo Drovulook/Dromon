@@ -33,9 +33,10 @@ float coastMoisture(float2 xy) {
 struct VSOutput {
   float4 pos : SV_Position;
   float3 worldPos;
-  // Normale monde compactée, **non interpolée** : décodée aux 3 sommets puis mélangée par
-  // le fragment. 1 mot au lieu de 3 dans la TRAM (cf. `materialIds`).
-  nointerpolation uint packedNormal;
+  // Normale monde, interpolée pour l'éclairage lisse. Décodée dès le vertex shader : la
+  // passer compactée (1 mot non interpolé, décodé 3 fois par le fragment) n'a rien fait
+  // gagner sur la durée du draw (Nsight, 2026-12-27).
+  float3 worldNormal;
   // Précipitations + humidité côtière, pour la teinte. Varient au km : une lecture
   // par sommet suffit (cf. vault, Generation-Monde).
   float rain;
@@ -57,7 +58,7 @@ VSOutput terrainVertMain(VSInput input) {
   uint seamRole = input.inMaterialIdsAndSeamRole >> 24;
   float3 worldPos = seamDisplace(seam, input.inPosition, seamRole);
   output.pos = mul(ubo.proj, mul(ubo.view, float4(worldPos, 1.0)));
-  output.packedNormal = input.inPackedNormal;
+  output.worldNormal = decodeOctahedral(input.inPackedNormal);
   output.rain = precipitation(worldPos.xy) + coastMoisture(worldPos.xy);
   // Rôle de couture laissé dans l'octet haut : `unpackBytes` l'ignore.
   output.materialIds = input.inMaterialIdsAndSeamRole;
@@ -87,12 +88,9 @@ float4 terrainShadowVertMain(ShadowVSInput input) : SV_Position {
 
 [shader("fragment")]
 float4 terrainFragMain(VSOutput vertIn, float3 bary : SV_Barycentrics) : SV_Target {
-  // Normale lissée, mélangée depuis les 3 sommets (gradient de densité) : ombrage doux,
-  // contrairement au flat shading. À renormaliser : le mélange raccourcit le vecteur.
-  float3 blendedNormal = 0.0;
-  for (int v = 0; v < 3; v++)
-    blendedNormal += bary[v] * decodeOctahedral(GetAttributeAtVertex(vertIn.packedNormal, v));
-  float3 N = normalize(blendedNormal);
+  // Normale lissée, interpolée depuis les sommets (gradient de densité) : ombrage doux,
+  // contrairement au flat shading. À renormaliser : l'interpolation raccourcit le vecteur.
+  float3 N = normalize(vertIn.worldNormal);
   float3 L = normalize(-ubo.lightDirection.xyz);
   float NdotL = max(dot(N, L), 0.0);
   float3 lightCol = ubo.lightColor.rgb * ubo.lightColor.w;

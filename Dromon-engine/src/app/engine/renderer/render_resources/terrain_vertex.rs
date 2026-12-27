@@ -88,8 +88,7 @@ impl TerrainVertex {
                 format: vk::Format::R32G32B32_SFLOAT,
                 offset: offset_of!(TerrainVertex, pos) as u32,
             },
-            // Les deux moitiés en un mot brut, et non `R16G16_SNORM` : le vertex shader le
-            // recopie tel quel, le fragment le décode (moins de mémoire d'attributs).
+            // Les deux moitiés en un mot brut, séparées par `decodeOctahedral` (vertex shader).
             vk::VertexInputAttributeDescription {
                 binding: 0,
                 location: 1,
