@@ -8,14 +8,15 @@
 #include "lib/lighting.slang"
 #include "lib/tonemap.slang"
 #include "lib/chunk_seam.slang"
+#include "common/octahedral.slang"
 
-// Entrées vertex : `MaterialVertex` côté Rust (locations 0 à 3, par sommet), puis
+// Entrées vertex : `TerrainVertex` côté Rust (locations 0 à 3, par sommet), puis
 // `ChunkSeam` (locations 4 à 6, par instance : celle que désigne `first_instance`).
 struct VSInput {
   float3 inPosition;  // location 0 — coordonnées monde, avant couture
-  float3 inNormal;    // location 1 — normale lissée (gradient de densité)
-  uint4 inMaterialIdsAndSeamRole;  // location 2 — xyz : IDs dans la table des matériaux ; w : rôle de couture
-  uint4 inWeights;    // location 3 — poids associés, entiers 0–255, somme 255 (w inutilisé)
+  uint inPackedNormal; // location 1 — normale lissée (gradient de densité), cf. `decodeOctahedral`
+  uint inMaterialIdsAndSeamRole; // location 2 — 3 IDs de matériaux (format `packBytes`), puis rôle de couture (8 bits hauts)
+  uint2 inWeights;    // location 3 — poids des 2 premiers matériaux, entiers 0–255
   int2 inSeamOrigin;  // location 4 — couture du chunk (cf. `ChunkSeam`)
   float inSeamLodStep; // location 5
   uint inSeamBits;    // location 6
@@ -32,7 +33,9 @@ float coastMoisture(float2 xy) {
 struct VSOutput {
   float4 pos : SV_Position;
   float3 worldPos;
-  float3 worldNormal; // normale monde, interpolée pour l'éclairage lisse
+  // Normale monde compactée, **non interpolée** : décodée aux 3 sommets puis mélangée par
+  // le fragment. 1 mot au lieu de 3 dans la TRAM (cf. `materialIds`).
+  nointerpolation uint packedNormal;
   // Précipitations + humidité côtière, pour la teinte. Varient au km : une lecture
   // par sommet suffit (cf. vault, Generation-Monde).
   float rain;
@@ -51,12 +54,16 @@ VSOutput terrainVertMain(VSInput input) {
   seam.origin = input.inSeamOrigin;
   seam.lodStep = input.inSeamLodStep;
   seam.bits = input.inSeamBits;
-  float3 worldPos = seamDisplace(seam, input.inPosition, input.inMaterialIdsAndSeamRole.w);
+  uint seamRole = input.inMaterialIdsAndSeamRole >> 24;
+  float3 worldPos = seamDisplace(seam, input.inPosition, seamRole);
   output.pos = mul(ubo.proj, mul(ubo.view, float4(worldPos, 1.0)));
-  output.worldNormal = input.inNormal;
+  output.packedNormal = input.inPackedNormal;
   output.rain = precipitation(worldPos.xy) + coastMoisture(worldPos.xy);
-  output.materialIds = packBytes(input.inMaterialIdsAndSeamRole.xyz);
-  output.materialWeights = packBytes(input.inWeights.xyz);
+  // Rôle de couture laissé dans l'octet haut : `unpackBytes` l'ignore.
+  output.materialIds = input.inMaterialIdsAndSeamRole;
+  // Troisième poids déduit : la somme vaut 255 (cf. `TerrainVertex::weights`).
+  output.materialWeights =
+      packBytes(uint3(input.inWeights, 255u - input.inWeights.x - input.inWeights.y));
   output.worldPos = worldPos;
   return output;
 }
@@ -80,10 +87,12 @@ float4 terrainShadowVertMain(ShadowVSInput input) : SV_Position {
 
 [shader("fragment")]
 float4 terrainFragMain(VSOutput vertIn, float3 bary : SV_Barycentrics) : SV_Target {
-  // Normale lissée interpolée depuis les sommets (gradient de densité). Donne un
-  // ombrage doux sur la surface Surface Nets, contrairement au flat shading.
-  // La renormaliser : l'interpolation linéaire raccourcit le vecteur.
-  float3 N = normalize(vertIn.worldNormal);
+  // Normale lissée, mélangée depuis les 3 sommets (gradient de densité) : ombrage doux,
+  // contrairement au flat shading. À renormaliser : le mélange raccourcit le vecteur.
+  float3 blendedNormal = 0.0;
+  for (int v = 0; v < 3; v++)
+    blendedNormal += bary[v] * decodeOctahedral(GetAttributeAtVertex(vertIn.packedNormal, v));
+  float3 N = normalize(blendedNormal);
   float3 L = normalize(-ubo.lightDirection.xyz);
   float NdotL = max(dot(N, L), 0.0);
   float3 lightCol = ubo.lightColor.rgb * ubo.lightColor.w;

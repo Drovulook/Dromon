@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::app::engine::renderer::descriptors::DescriptorHandler;
 use crate::app::engine::renderer::pipelines;
-use crate::app::engine::renderer::render_resources::{MaterialBuffer, MaterialVertex};
+use crate::app::engine::renderer::render_resources::{MaterialBuffer, MaterialObjectVertex};
 use crate::app::engine::renderer::world::objects::MaterialObject;
 use crate::app::engine::rendering_context::RenderingContext;
 use crate::profile;
@@ -94,8 +94,8 @@ impl MaterialObjectRenderSystem {
                 vertex_shader,
                 fragment_shader,
                 pipeline_layout,
-                &[MaterialVertex::get_binding_description()],
-                &MaterialVertex::get_attribute_descriptions(),
+                &[MaterialObjectVertex::get_binding_description()],
+                &MaterialObjectVertex::get_attribute_descriptions(),
                 extent,
                 color_format,
                 depth_format,
@@ -112,8 +112,8 @@ impl MaterialObjectRenderSystem {
                 &context.device,
                 shadow_vertex_shader,
                 pipeline_layout,
-                &[MaterialVertex::get_binding_description()],
-                &MaterialVertex::get_attribute_descriptions(),
+                &[MaterialObjectVertex::get_binding_description()],
+                &MaterialObjectVertex::get_attribute_descriptions(),
                 shadow_map_format,
                 vk::PipelineCache::default(),
             )?;

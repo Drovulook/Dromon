@@ -1,7 +1,7 @@
 use crate::app::engine::renderer::gpu_memory::arena::ArenaSlice;
 use crate::app::engine::renderer::gpu_memory::staging_ring::StagingRing;
 use crate::app::engine::renderer::world::terrain::arenas::TerrainArenas;
-use super::material_vertex::{EXTRA_CHANNEL, MaterialVertex};
+use super::terrain_vertex::TerrainVertex;
 use crate::app::engine::rendering_context::RenderingContext;
 use crate::profile;
 use anyhow::Result;
@@ -9,22 +9,14 @@ use ash::vk;
 use std::ops::Range;
 use std::sync::Arc;
 
-// Rôle d'un sommet dans la couture, dans le canal libre de `MaterialVertex::material_ids`.
-// Toujours posé explicitement (`with_seam_role`). ⚠ Synchronisés avec `lib/chunk_seam.slang`.
+// Rôle d'un sommet dans la couture (`TerrainVertex::with_seam_role`), toujours posé
+// explicitement. ⚠ Synchronisés avec `lib/chunk_seam.slang`.
 /// Surface MC : comprimée près d'une face à dalle.
-pub const SEAM_VERTEX_BODY: u16 = 0;
+pub const SEAM_VERTEX_BODY: u8 = 0;
 /// Jamais déplacé : dalle côté voisin, fond et parois.
-pub const SEAM_VERTEX_FIXED: u16 = 1;
+pub const SEAM_VERTEX_FIXED: u8 = 1;
 /// Dalle côté chunk : `+ i` pour la face d'index `i` dans `Face::ALL`.
-pub const SEAM_VERTEX_SLAB_HIGH: u16 = 2;
-
-/// Couture du terrain : rôle dans le canal libre (cf. [`EXTRA_CHANNEL`]).
-impl MaterialVertex {
-    pub fn with_seam_role(mut self, role: u16) -> MaterialVertex {
-        self.material_ids[EXTRA_CHANNEL] = role;
-        self
-    }
-}
+pub const SEAM_VERTEX_SLAB_HIGH: u8 = 2;
 
 /// Géométrie d'un chunk **côté CPU**, telle que la produit le mailleur.
 ///
@@ -33,7 +25,7 @@ impl MaterialVertex {
 /// re-maillé puis revisité ne repaie donc que l'upload GPU (~50 µs), pas le maillage
 /// (2–10 ms).
 pub struct MeshData {
-    pub vertices: Vec<MaterialVertex>,
+    pub vertices: Vec<TerrainVertex>,
     /// Le corps du chunk (surface, fond, parois), puis les dalles, à la suite.
     pub indices: Vec<u32>,
     /// Plage d'`indices` de la dalle de chaque face, dans l'ordre de `Face::ALL`.
@@ -55,7 +47,7 @@ impl MeshData {
     /// Empreinte RAM approximative, pour le budget du cache. La **capacité** et non la
     /// longueur : c'est ce qui est réellement alloué.
     pub fn byte_size(&self) -> usize {
-        self.vertices.capacity() * size_of::<MaterialVertex>()
+        self.vertices.capacity() * size_of::<TerrainVertex>()
             + self.indices.capacity() * size_of::<u32>()
     }
 }

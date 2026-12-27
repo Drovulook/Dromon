@@ -1,5 +1,5 @@
-// Matériaux par sommet (`MaterialVertex` côté Rust) : empaquetage dans le vertex shader,
-// lecture aux 3 sommets dans le fragment. Partagé par le terrain et les objets générés.
+// Matériaux par sommet (`TerrainVertex` et `MaterialObjectVertex` côté Rust) : empaquetage
+// dans le vertex shader, lecture aux 3 sommets dans le fragment.
 #pragma once
 
 // Trois octets → un `uint` (x dans l'octet de poids faible).

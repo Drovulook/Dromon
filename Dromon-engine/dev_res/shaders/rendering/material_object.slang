@@ -18,11 +18,11 @@ struct PushConstants {
 [[vk::push_constant]]
 ConstantBuffer<PushConstants> pc;
 
-// `MaterialVertex` côté Rust (locations 0 à 3).
+// `MaterialObjectVertex` côté Rust (locations 0 à 3).
 struct VSInput {
   float3 inPosition; // location 0 — repère objet
   float3 inNormal;   // location 1
-  uint4 inMaterialIds; // location 2 — xyz : IDs dans la table ; w : ignoré (couture du terrain)
+  uint4 inMaterialIds; // location 2 — xyz : IDs dans la table ; w : inutilisé
   uint4 inWeights;     // location 3 — entiers 0–255, somme 255 (w inutilisé)
 }
 

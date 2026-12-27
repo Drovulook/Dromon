@@ -1,8 +1,9 @@
 mod material_buffer;
-mod material_vertex;
+mod material_object_vertex;
 mod object_mesh;
 mod object_mesh_handler;
 mod terrain_mesh;
+mod terrain_vertex;
 mod material_textures;
 // Visible du renderer : texgen y range ses storage images.
 pub(super) mod texture;
@@ -29,7 +30,7 @@ use crate::config::{Anisotropy, MaterialsConfig, ModelSource};
 use anyhow::Result;
 use ash::vk;
 pub use material_buffer::MaterialBuffer;
-pub use material_vertex::MaterialVertex;
+pub use material_object_vertex::MaterialObjectVertex;
 pub use object_mesh::{ObjectMesh, ObjectVertex};
 use object_mesh_handler::LoadedMesh;
 pub use object_mesh_handler::MeshLoadOptions;
@@ -37,6 +38,7 @@ use std::{collections::HashMap, sync::Arc};
 pub use terrain_mesh::{
     MeshData, NoRoom, SEAM_VERTEX_BODY, SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, TerrainMesh,
 };
+pub use terrain_vertex::TerrainVertex;
 use texture::Texture;
 pub use transform::Transform;
 pub use water_mesh::{WATER_GRID_RESOLUTION, WaterMesh, WaterVertex};
@@ -51,8 +53,8 @@ pub struct RenderResourceManager {
     /// Meshes pas encore copiés vers le device, vidé par `release_texture_staging`.
     pending_meshes: Vec<Arc<ObjectMesh>>,
     /// Modèles à matériaux par sommet (objgen) : autre type de sommet, donc autre cache.
-    pub material_meshes: HashMap<String, Arc<ObjectMesh<MaterialVertex>>>,
-    pending_material_meshes: Vec<Arc<ObjectMesh<MaterialVertex>>>,
+    pub material_meshes: HashMap<String, Arc<ObjectMesh<MaterialObjectVertex>>>,
+    pending_material_meshes: Vec<Arc<ObjectMesh<MaterialObjectVertex>>>,
     pub texture_handler: TextureHandler,
     pub mesh_handler: ObjectMeshHandler,
 }
@@ -210,7 +212,7 @@ impl RenderResourceManager {
         self.meshes.get(name).cloned()
     }
 
-    pub fn get_material_mesh(&self, name: &str) -> Option<Arc<ObjectMesh<MaterialVertex>>> {
+    pub fn get_material_mesh(&self, name: &str) -> Option<Arc<ObjectMesh<MaterialObjectVertex>>> {
         self.material_meshes.get(name).cloned()
     }
 }

@@ -55,7 +55,7 @@ impl ObjectVertex {
 }
 
 /// Mesh d'un objet, de sommets `V` : `ObjectVertex` (glTF ordinaire, texture) ou
-/// `MaterialVertex` (objgen, matériaux par sommet).
+/// `MaterialObjectVertex` (objgen, matériaux par sommet).
 pub struct ObjectMesh<V = ObjectVertex> {
     context: Arc<RenderingContext>,
 

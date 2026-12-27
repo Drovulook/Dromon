@@ -1,7 +1,8 @@
-use super::material_vertex::{EXTRA_CHANNEL, MaterialVertex};
+use super::material_object_vertex::MaterialObjectVertex;
 use crate::app::engine::renderer::buffer::Buffer;
 use crate::app::engine::renderer::render_resources::object_mesh::ObjectMesh;
 use crate::app::engine::renderer::render_resources::object_mesh::ObjectVertex;
+use crate::app::engine::terrain_generation::VOXEL_MATERIALS;
 use crate::app::{engine::rendering_context::RenderingContext, logger::Logger};
 use crate::config::MaterialsConfig;
 use anyhow::{Context, Result};
@@ -22,13 +23,13 @@ pub enum LoadedVertices {
     /// glTF ordinaire (texture).
     Plain(Vec<ObjectVertex>),
     /// Au moins une primitive porte `_MATERIAL_SLOTS` et `_MATERIAL_WEIGHTS` (objgen).
-    Materials(Vec<MaterialVertex>),
+    Materials(Vec<MaterialObjectVertex>),
 }
 
 /// Mesh prêt à envoyer au GPU, selon ses sommets.
 pub enum LoadedMesh {
     Plain(ObjectMesh),
-    Materials(ObjectMesh<MaterialVertex>),
+    Materials(ObjectMesh<MaterialObjectVertex>),
 }
 
 /// `extras` d'un mesh écrit par objgen. Champs inconnus ignorés (autres exporteurs).
@@ -39,8 +40,8 @@ struct MeshExtras {
 }
 
 /// Accumulé par `append_node` sur toute la scène : un élément par sommet dans chaque
-/// tableau, dans le même ordre. Les sommets (`ObjectVertex` ou `MaterialVertex`) ne sont
-/// assemblés qu'à la fin.
+/// tableau, dans le même ordre. Les sommets (`ObjectVertex` ou `MaterialObjectVertex`) ne
+/// sont assemblés qu'à la fin.
 #[derive(Default)]
 struct SceneData {
     /// Repère du moteur (Z en haut).
@@ -207,7 +208,7 @@ impl ObjectMeshHandler {
             LoadedVertices::Materials(
                 attributes
                     .zip(&data.channels)
-                    .map(|((&pos, &normal), &(material_ids, weights))| MaterialVertex {
+                    .map(|((&pos, &normal), &(material_ids, weights))| MaterialObjectVertex {
                         pos,
                         normal,
                         material_ids,
@@ -334,7 +335,7 @@ impl ObjectMeshHandler {
 
     /// Matériaux par sommet si la primitive porte `_MATERIAL_SLOTS` et `_MATERIAL_WEIGHTS`
     /// (objgen) ; `None` sinon. `slot_ids` : emplacement → ID (noms du mesh) ; emplacement
-    /// hors liste → debug. Canal libre forcé à 0.
+    /// hors liste → debug. Quatrième canal ignoré, laissé à 0.
     fn read_materials(
         primitive: &gltf::mesh::Primitive,
         buffers: &[gltf::buffer::Data],
@@ -353,7 +354,7 @@ impl ObjectMeshHandler {
             .zip(&weights)
             .map(|(slot, weight)| {
                 let (mut ids, mut ws) = ([0u16; 4], [0u8; 4]);
-                for ch in 0..EXTRA_CHANNEL {
+                for ch in 0..VOXEL_MATERIALS {
                     if weight[ch] == 0 {
                         continue;
                     }

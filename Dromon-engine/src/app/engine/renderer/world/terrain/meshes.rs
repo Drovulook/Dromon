@@ -46,7 +46,7 @@ impl ChunkSeam {
         }
     }
 
-    /// Locations 4 à 6, à la suite de celles de `MaterialVertex`.
+    /// Locations 4 à 6, à la suite de celles de `TerrainVertex`.
     pub fn attribute_descriptions() -> [vk::VertexInputAttributeDescription; 3] {
         [
             vk::VertexInputAttributeDescription {
