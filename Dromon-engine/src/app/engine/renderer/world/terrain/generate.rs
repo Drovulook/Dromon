@@ -14,9 +14,9 @@ use crate::{
                 world::{
                     terrain::{
                         Terrain, arenas::TerrainArenas, culling::VisibleSet,
-                        draw_buffers::DrawBuffers, graveyard::Graveyard,
-                        height_compute::HeightCompute,
-                        loaded_mask::LoadedMask, mesh_queue::MeshQueue, meshes::InstalledChunks,
+                        draw_buffers::DrawBuffers, gpu_terrain_mesher::GpuTerrainMesher,
+                        graveyard::Graveyard, loaded_mask::LoadedMask, mesh_queue::MeshQueue,
+                        meshes::InstalledChunks,
                     },
                     water::Water,
                 },
@@ -72,7 +72,7 @@ impl World {
             terrain.loaded_mask_size(),
             self.frames_in_flight,
         )?);
-        self.height_compute = Some(HeightCompute::new(
+        self.gpu_terrain_mesher = Some(GpuTerrainMesher::new(
             &self.context,
             self.descriptor_handler.world_maps_descriptor_set_layout,
             config,
@@ -148,8 +148,8 @@ impl World {
             _ => terrain.loaded_mask.force_upload(),
         }
         // GPU déjà attendu plus haut : aucune frame ne lit les anciens réglages.
-        if let Some(height_compute) = self.height_compute.as_ref() {
-            height_compute.upload_params(config, terrain.source.macro_map().shape())?;
+        if let Some(gpu_terrain_mesher) = self.gpu_terrain_mesher.as_mut() {
+            gpu_terrain_mesher.hot_reload(config, terrain.source.macro_map().shape())?;
         }
         let water_distance = self.water_distance();
         if let Some(water) = self.water.as_mut() {

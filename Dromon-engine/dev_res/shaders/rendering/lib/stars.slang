@@ -3,7 +3,7 @@
 // pince aux pôles) ; un hash par case décide s'il y a une étoile, où, de quel éclat
 // et de quelle teinte.
 #pragma once
-#include "bindings.slang"
+#include "ubo.slang"
 #include "common/noise.slang"
 
 static const float STAR_CELLS = 256.0; // cases par côté de face

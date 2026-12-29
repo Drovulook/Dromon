@@ -2,7 +2,7 @@
 // water.slang (surface) et terrain.slang (fond vu à travers l'eau).
 #pragma once
 
-#include "bindings.slang"
+#include "ubo.slang"
 #include "world_maps.slang"
 #include "common/noise.slang"
 

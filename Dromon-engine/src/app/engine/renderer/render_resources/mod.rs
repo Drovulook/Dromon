@@ -2,6 +2,7 @@ mod material_buffer;
 mod material_object_vertex;
 mod object_mesh;
 mod object_mesh_handler;
+mod static_buffers;
 mod terrain_mesh;
 mod terrain_vertex;
 mod material_textures;
@@ -34,6 +35,7 @@ pub use material_object_vertex::MaterialObjectVertex;
 pub use object_mesh::{ObjectMesh, ObjectVertex};
 use object_mesh_handler::LoadedMesh;
 pub use object_mesh_handler::MeshLoadOptions;
+pub(crate) use static_buffers::StaticBuffers;
 use std::{collections::HashMap, sync::Arc};
 pub use terrain_mesh::{
     MeshData, NoRoom, SEAM_VERTEX_BODY, SEAM_VERTEX_FIXED, SEAM_VERTEX_SLAB_HIGH, TerrainMesh,

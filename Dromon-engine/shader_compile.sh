@@ -38,5 +38,6 @@ slangc $SRC/water.slang $OPTS -entry waterFragMain -stage fragment -o res/shader
 
 # Génération du terrain (compute)
 slangc dev_res/shaders/terrain/height_grid.slang $OPTS -entry heightGridMain -stage compute -o res/shaders/height_grid.spv
+slangc dev_res/shaders/terrain/active_blocks.slang $OPTS -entry activeBlocksMain -stage compute -o res/shaders/active_blocks.spv
 
 echo "Shaders compilés."

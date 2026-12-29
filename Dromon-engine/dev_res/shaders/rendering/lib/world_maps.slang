@@ -2,7 +2,7 @@
 // fragment shaders. ⚠ Bindings synchronisés avec `WorldMaps` et `WORLD_MAP_COUNT`.
 #pragma once
 
-#include "bindings.slang"
+#include "ubo.slang"
 
 // Distance signée à la côte (voxels, > 0 terre).
 [[vk::binding(0, 3)]]

@@ -3,4 +3,5 @@
 //! (matériaux, Transvoxel, coutures).
 
 pub(crate) mod dense;
+pub(crate) mod gpu_tables;
 pub(crate) mod tables;

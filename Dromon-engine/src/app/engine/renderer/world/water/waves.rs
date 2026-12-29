@@ -6,7 +6,7 @@ use std::f32::consts::TAU;
 
 use crate::config::WaveParams;
 
-/// ⚠ Synchronisé avec `WAVE_COUNT` (lib/bindings.slang).
+/// ⚠ Synchronisé avec `WAVE_COUNT` (lib/ubo.slang).
 pub(crate) const WAVE_COUNT: usize = 8;
 
 /// Gravité (unités monde / s²), en supposant 1 unité = 1 m.

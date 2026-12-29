@@ -1,6 +1,6 @@
 // Ombres portées : shadow map (set 2) et son échantillonnage filtré.
 #pragma once
-#include "bindings.slang"
+#include "ubo.slang"
 
 // set 2, binding 0 : la shadow map. Sampler2DShadow = sampler de comparaison :
 // SampleCmp(uv, ref) renvoie ~1.0 si ref <= profondeur stockée (fragment éclairé),

@@ -84,18 +84,19 @@ impl HeightGridSpec {
 ///
 /// Indépendant du terrain affiché : il survit à sa régénération, seuls les réglages sont
 /// alors renvoyés ([`Self::upload_params`]).
-pub(crate) struct HeightCompute {
+pub(crate) struct HeightComputePass {
     context: Arc<RenderingContext>,
     pass: ComputePass,
     /// Un `GpuWorldHeightParams`.
     params: Buffer,
     /// Tables des bruits (`permutation_tables`).
     permutations: Buffer,
-    /// Hauteurs calculées, grilles bout à bout ([`MAX_HEIGHTS`] nœuds).
-    heights: Buffer,
+    /// Hauteurs calculées, grilles bout à bout ([`MAX_HEIGHTS`] nœuds). Partagé avec le
+    /// mailleur, qui les lit.
+    heights: Arc<Buffer>,
 }
 
-impl HeightCompute {
+impl HeightComputePass {
     /// `world_maps_layout` : layout du set des cartes du monde, lues par le shader.
     /// `macro_grid` : forme de la grille fine de la carte macro. Bloquant (envoi GPU).
     pub fn new(
@@ -103,7 +104,7 @@ impl HeightCompute {
         world_maps_layout: vk::DescriptorSetLayout,
         config: &WorldGenConfig,
         macro_grid: GridShape,
-    ) -> Result<HeightCompute> {
+    ) -> Result<HeightComputePass> {
         let pass = ComputePass::new(
             context,
             &load_spirv("height_grid.spv")?,
@@ -136,15 +137,20 @@ impl HeightCompute {
         pass.bind_buffer(PERMUTATIONS_BINDING, &permutations);
         pass.bind_buffer(HEIGHTS_BINDING, &heights);
 
-        let compute = HeightCompute {
+        let compute = HeightComputePass {
             context: context.clone(),
             pass,
             params,
             permutations,
-            heights,
+            heights: Arc::new(heights),
         };
         compute.upload_params(config, macro_grid)?;
         Ok(compute)
+    }
+
+    /// Buffer des hauteurs calculées, pour les passes qui les lisent.
+    pub fn heights(&self) -> Arc<Buffer> {
+        self.heights.clone()
     }
 
     /// Envoie les réglages du relief et les tables de bruit : à la création, puis au hot

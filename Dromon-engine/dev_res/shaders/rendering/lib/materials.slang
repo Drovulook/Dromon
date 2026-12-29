@@ -2,7 +2,7 @@
 // l'ordre, puis le matériau de debug). ⚠ Disposition synchronisée avec `GpuMaterial`
 // (material_buffer.rs).
 #pragma once
-#include "bindings.slang"
+#include "ubo.slang"
 #include "common/noise.slang"
 
 struct Material {

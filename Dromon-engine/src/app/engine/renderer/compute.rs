@@ -197,15 +197,46 @@ impl ComputePass {
         unsafe { self.context.device.update_descriptor_sets(&[write], &[]) };
     }
 
-    /// Enregistre la passe : pipeline, buffers, push constants (`push`, de la taille
-    /// donnée à `new`), puis `groups` groupes de threads. `external_set` : le set 1, à
-    /// fournir si et seulement si `new` a reçu son layout.
+    /// Enregistre la passe avec `groups` groupes de threads. `push` : de la taille donnée à
+    /// `new`. `external_set` : le set 1, à fournir si et seulement si `new` a reçu son layout.
     pub fn dispatch<P: Pod>(
         &self,
         cb: vk::CommandBuffer,
         external_set: Option<vk::DescriptorSet>,
         push: &P,
         groups: UVec3,
+    ) {
+        self.bind(cb, external_set, push);
+        let device = &self.context.device;
+        unsafe { device.cmd_dispatch(cb, groups.x, groups.y, groups.z) };
+    }
+
+    /// Comme [`Self::dispatch`], mais le GPU lit le nombre de groupes dans `args`, à
+    /// `offset` octets (multiple de 4), au moment d'exécuter : trois `u32` x, y, z
+    /// (`vk::DispatchIndirectCommand`), qu'une passe précédente a pu écrire.
+    ///
+    /// ⚠ `args` doit avoir l'usage `INDIRECT_BUFFER`. Écrit par un shader, il demande une
+    /// barrière vers `DRAW_INDIRECT` / `INDIRECT_COMMAND_READ` (étape valable aussi pour les
+    /// dispatchs) : c'est le processeur de commandes qui le lit, pas le compute shader.
+    pub fn dispatch_indirect<P: Pod>(
+        &self,
+        cb: vk::CommandBuffer,
+        external_set: Option<vk::DescriptorSet>,
+        push: &P,
+        args: &Buffer,
+        offset: vk::DeviceSize,
+    ) {
+        self.bind(cb, external_set, push);
+        let device = &self.context.device;
+        unsafe { device.cmd_dispatch_indirect(cb, args.buffer, offset) };
+    }
+
+    /// État commun aux deux dispatchs : pipeline, descriptor sets, push constants.
+    fn bind<P: Pod>(
+        &self,
+        cb: vk::CommandBuffer,
+        external_set: Option<vk::DescriptorSet>,
+        push: &P,
     ) {
         debug_assert_eq!(
             external_set.is_some(),
@@ -231,7 +262,6 @@ impl ComputePass {
                 0,
                 bytemuck::bytes_of(push),
             );
-            device.cmd_dispatch(cb, groups.x, groups.y, groups.z);
         }
     }
 }

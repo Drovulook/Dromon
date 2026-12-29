@@ -1,5 +1,5 @@
 use crate::app::engine::{
-    renderer::{Renderer, world::World},
+    renderer::{Renderer, render_resources::StaticBuffers, world::World},
     rendering_context::RenderingContext,
 };
 use anyhow::Result;
@@ -7,6 +7,13 @@ use ash::vk;
 use std::sync::Arc;
 
 impl Renderer {
+    /// Ressources GPU constantes, créées une seule fois et **avant** `Scene::setup` : le
+    /// terrain que la scène y génère s'en sert déjà. Bloquant.
+    pub(super) fn create_static_resources(context: &Arc<RenderingContext>) -> Result<StaticBuffers> {
+        StaticBuffers::new(context)
+    }
+
+    /// Envoie au GPU ce que la scène a préparé dans `Scene::setup`, donc **après** lui.
     pub(super) fn initialize(context: Arc<RenderingContext>, world: &mut World) -> Result<()> {
         submit_one_time(&context, |command_buffer| {
             world.initialize(&command_buffer)

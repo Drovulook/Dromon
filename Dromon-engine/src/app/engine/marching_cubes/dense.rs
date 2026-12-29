@@ -5,7 +5,7 @@
 //! plat à **deux couches** de nœuds en z : les cubes de la couche `z` ne touchent que
 //! les nœuds `z` et `z + 1`.
 
-use super::tables::{CORNERS, EDGE_CORNERS, TRI_TABLE};
+use super::tables::{CORNERS, TRI_TABLE, edge_owners};
 use glam::{UVec3, Vec3};
 
 /// > 0 = matière, < 0 = vide (convention du terrain).
@@ -53,17 +53,6 @@ pub(crate) fn mesh_dense(values: &[f32], dims: UVec3) -> SurfaceMesh {
     mesher.mesh.normals.shrink_to_fit();
     mesher.mesh.indices.shrink_to_fit();
     mesher.mesh
-}
-
-/// Arête locale `e` du cube → (décalage du nœud propriétaire, axe 0/1/2).
-fn edge_owners() -> [([usize; 3], usize); 12] {
-    std::array::from_fn(|e| {
-        let [a, b] = EDGE_CORNERS[e];
-        let (ca, cb) = (CORNERS[a], CORNERS[b]);
-        let owner = std::array::from_fn(|i| ca[i].min(cb[i]) as usize);
-        let axis = (0..3).find(|&i| ca[i] != cb[i]).expect("arête sans axe");
-        (owner, axis)
-    })
 }
 
 struct DenseMesher<'a> {

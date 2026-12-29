@@ -52,6 +52,18 @@ pub const EDGE_CORNERS: [[usize; 2]; 12] = [
     [3, 7],
 ];
 
+/// Arête locale `e` du cube → (décalage du nœud propriétaire, axe 0/1/2). Le propriétaire
+/// est l'extrémité basse : une arête partagée par plusieurs cubes n'a ainsi qu'un nom.
+pub fn edge_owners() -> [([usize; 3], usize); 12] {
+    std::array::from_fn(|e| {
+        let [a, b] = EDGE_CORNERS[e];
+        let (ca, cb) = (CORNERS[a], CORNERS[b]);
+        let owner = std::array::from_fn(|i| ca[i].min(cb[i]) as usize);
+        let axis = (0..3).find(|&i| ca[i] != cb[i]).expect("arête sans axe");
+        (owner, axis)
+    })
+}
+
 /// Pour chaque index de cas (0..255) : la liste des arêtes à mailler, par
 /// triplets (un triangle), terminée par `-1`. Jusqu'à 5 triangles = 15 entrées.
 pub const TRI_TABLE: [[i8; 16]; 256] = [

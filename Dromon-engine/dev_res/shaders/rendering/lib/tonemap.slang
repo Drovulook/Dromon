@@ -3,7 +3,7 @@
 // Appelé en dernière étape par tous les shaders qui écrivent la couleur.
 #pragma once
 
-#include "bindings.slang"
+#include "ubo.slang"
 
 // Pied de PBR Neutral : retire le ~4 % de reflet spéculaire du PBR (F₀ = 0,04) ;
 // parabole sous 0,08 pour rester ≥ 0, raccordée sans cassure (valeur 0,04, pente nulle

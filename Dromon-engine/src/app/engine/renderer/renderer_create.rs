@@ -87,6 +87,7 @@ impl Renderer {
                 logger.clone(),
                 context.clone(),
                 descriptor_handler.clone(),
+                Renderer::create_static_resources(&context)?,
                 IN_FLIGHT_FRAMES_COUNT,
                 config,
             )?;

@@ -1,6 +1,6 @@
 // Éclairage : ambiant du ciel et soleil. Partagé par le terrain et les objets.
 #pragma once
-#include "bindings.slang"
+#include "ubo.slang"
 #include "materials.slang"
 
 // Ambiant hémisphérique pour la normale unitaire `N` : une face voit d'autant plus de

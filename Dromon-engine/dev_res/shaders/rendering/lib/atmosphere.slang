@@ -2,7 +2,7 @@
 // sur la géométrie) et sky.slang (fond) : les deux utilisent la MÊME couleur d'air,
 // d'où un raccord sans couture à l'horizon.
 #pragma once
-#include "bindings.slang"
+#include "ubo.slang"
 
 // Épaisseur optique entre la caméra et le fragment, atmosphère exponentielle.
 float opticalDepth(float3 camPos, float3 worldPos, float sigma0, float H) {

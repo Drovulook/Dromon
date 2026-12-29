@@ -17,14 +17,16 @@ use crate::app::engine::renderer::world::atmosphere::Atmosphere;
 use crate::app::engine::renderer::world::light::{DirectionalLight, sun_direction};
 use crate::app::engine::renderer::world::stars::{Stars, world_to_sky};
 use crate::app::engine::renderer::world::terrain::Terrain;
-use crate::app::engine::renderer::world::terrain::height_compute::HeightCompute;
+use crate::app::engine::renderer::world::terrain::gpu_terrain_mesher::GpuTerrainMesher;
 use crate::app::engine::renderer::world::water::Water;
 use crate::app::{
     engine::{
         renderer::{
             camera::Camera,
             descriptors::DescriptorHandler,
-            render_resources::{MaterialBuffer, RenderObject, RenderResourceManager, WorldMaps},
+            render_resources::{
+                MaterialBuffer, RenderObject, RenderResourceManager, StaticBuffers, WorldMaps,
+            },
         },
         rendering_context::RenderingContext,
         timer::Timer,
@@ -60,11 +62,13 @@ pub struct World {
     pub(crate) water: Option<Water>,
     /// Cartes du monde pour les shaders (set 3), créées avec le terrain.
     pub(crate) world_maps: Option<WorldMaps>,
-    /// Hauteurs du terrain calculées sur GPU, créé avec le terrain. Hors de `Terrain`, qui
-    /// est recréé à chaque hot reload : ni la pipeline ni les buffers n'ont à l'être.
-    pub(crate) height_compute: Option<HeightCompute>,
+    /// Maillage du terrain sur GPU, créé avec le terrain. Hors de `Terrain`, qui est recréé
+    /// à chaque hot reload : ni les pipelines ni les buffers n'ont à l'être.
+    pub(crate) gpu_terrain_mesher: Option<GpuTerrainMesher>,
     /// Table des matériaux pour les shaders (set 4), créée avec le terrain.
     pub(crate) materials: Option<MaterialBuffer>,
+    /// Buffers GPU constants (tables du Marching Cubes), créés avec le renderer.
+    static_buffers: StaticBuffers,
     /// Pour créer le set des cartes du monde au moment du `setup`.
     descriptor_handler: Arc<DescriptorHandler>,
     /// Contexte GPU, conservé pour pouvoir allouer les buffers du terrain au
@@ -91,6 +95,7 @@ impl World {
         logger: Arc<Logger>,
         context: Arc<RenderingContext>,
         descriptor_handler: Arc<DescriptorHandler>,
+        static_buffers: StaticBuffers,
         frames_in_flight: usize,
         config: Arc<EngineConfig>,
     ) -> Result<World> {
@@ -116,8 +121,9 @@ impl World {
             terrain: None,
             water: None,
             world_maps: None,
-            height_compute: None,
+            gpu_terrain_mesher: None,
             materials: None,
+            static_buffers,
             descriptor_handler,
             context,
             frames_in_flight: frames_in_flight as u64,

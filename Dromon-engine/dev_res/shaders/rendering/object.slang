@@ -1,5 +1,5 @@
 // Shader des render objects (modèles 3D texturés).
-// UBO caméra : lib/bindings.slang ; shadow map et computeShadow : lib/shadow.slang.
+// UBO caméra : lib/ubo.slang ; shadow map et computeShadow : lib/shadow.slang.
 #include "lib/shadow.slang"
 #include "lib/lighting.slang"
 #include "lib/tonemap.slang"
