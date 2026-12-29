@@ -238,7 +238,9 @@ impl TextureHandler {
                 ImageLayoutState {
                     access_mask: vk::AccessFlags2::TRANSFER_WRITE,
                     layout: vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                    stage_mask: vk::PipelineStageFlags2::COPY,
+                    // La copie remplit le niveau 0, les blits les suivants : `TRANSFER` couvre
+                    // les deux.
+                    stage_mask: vk::PipelineStageFlags2::TRANSFER,
                     queue_family_index: vk::QUEUE_FAMILY_IGNORED,
                 },
             )],

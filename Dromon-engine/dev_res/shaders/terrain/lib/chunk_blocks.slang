@@ -22,7 +22,8 @@
 // - **arête** : segment entre deux nœuds voisins, possédé par le plus bas des deux ;
 // - **bloc** : `BLOCK_SIZE`³ nœuds, avec les cellules et arêtes qu'ils nomment ou possèdent.
 //
-// ⚠ Constantes et structs synchronisées avec block_compute_pass.rs.
+// ⚠ Constantes et structs synchronisées avec block_compute_pass.rs (`EDGES_PER_BLOCK` :
+// vertex_compute_pass.rs).
 #pragma once
 
 static const int BLOCK_SIZE = 8;
@@ -30,6 +31,10 @@ static const int BLOCK_SIZE = 8;
 static const uint MAX_BLOCKS = 1024;
 // `blockSlots` : la surface ne traverse pas ce bloc.
 static const uint NO_BLOCK = 0xFFFFFFFFu;
+// `edgeVertices` : arête traversée, mais dont le sommet n'a pas eu de place.
+static const uint NO_VERTEX = 0xFFFFFFFFu;
+// Arêtes possédées par un bloc : 3 par nœud (axes x, y, z), soit 1 536.
+static const uint EDGES_PER_BLOCK = 3 * BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE;
 
 // Le chunk à mailler. Scalaires de 4 octets seulement, comme `HeightGridPushConstants`.
 struct ChunkPushConstants {
@@ -118,4 +123,14 @@ uint packBlock(int3 block) {
 
 int3 unpackBlock(uint packed) {
   return int3(packed & 0xFu, (packed >> 4) & 0xFu, (packed >> 8) & 0xFFFu);
+}
+
+// ─── Arêtes ──────────────────────────────────────────────────────────────────
+
+// Indice d'une arête dans `edgeVertices`. `slot` : numéro du bloc actif qui la possède ;
+// `nodeInBlock` : son nœud bas, compté depuis le coin du **bloc** (0 à 7) ; `axis` : 0, 1, 2
+// pour x, y, z.
+uint edgeIndex(uint slot, int3 nodeInBlock, int axis) {
+  int node = nodeInBlock.x + BLOCK_SIZE * (nodeInBlock.y + BLOCK_SIZE * nodeInBlock.z);
+  return slot * EDGES_PER_BLOCK + uint(3 * node + axis);
 }

@@ -26,9 +26,9 @@ const BLOCK_SLOTS_BINDING: u32 = 3;
 const WORKGROUP_SIZE: u32 = 9;
 
 /// ⚠ = `BLOCK_SIZE` de `chunk_blocks.slang` : nœuds par côté d'un bloc.
-const BLOCK_SIZE: i32 = 8;
+pub(super) const BLOCK_SIZE: i32 = 8;
 /// ⚠ = `MAX_BLOCKS` de `chunk_blocks.slang`. Provisoire : à régler d'après les mesures.
-const MAX_BLOCKS: u32 = 1024;
+pub(super) const MAX_BLOCKS: u32 = 1024;
 /// ⚠ Limites de `packBlock` (chunk_blocks.slang) : 4 bits pour x et y, 12 pour z.
 const MAX_BLOCKS_PER_SIDE: i32 = 1 << 4;
 const MAX_BLOCK_LAYERS: i32 = 1 << 12;
@@ -39,7 +39,7 @@ const _: () = assert!(blocks_per_side(1) <= MAX_BLOCKS_PER_SIDE);
 /// ⚠ Miroir de `ChunkPushConstants` (chunk_blocks.slang) : mêmes champs, même ordre.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct ChunkPushConstants {
+pub(crate) struct ChunkPushConstants {
     origin_x: i32,
     origin_y: i32,
     step: i32,
@@ -97,10 +97,10 @@ pub(crate) struct BlockComputePass {
     active_blocks_pass: ComputePass,
     /// Celui de `HeightComputePass`, en copropriété : le descriptor set le référence.
     heights: Arc<Buffer>,
-    /// Un [`ChunkMeshCounters`].
-    counters: Buffer,
+    /// Un [`ChunkMeshCounters`]. Partagé avec les passes suivantes, comme `active_blocks`.
+    counters: Arc<Buffer>,
     /// Numéro → position des blocs actifs ([`MAX_BLOCKS`]).
-    active_blocks: Buffer,
+    active_blocks: Arc<Buffer>,
     /// Position → numéro, pour tous les blocs du chunk.
     block_slots: Buffer,
     /// Plafond du monde (voxels).
@@ -160,11 +160,21 @@ impl BlockComputePass {
             context: context.clone(),
             active_blocks_pass,
             heights,
-            counters,
-            active_blocks,
+            counters: Arc::new(counters),
+            active_blocks: Arc::new(active_blocks),
             block_slots,
             max_height,
         })
+    }
+
+    /// Compteurs du chunk : arguments du dispatch indirect, puis sommets et index.
+    pub fn counters(&self) -> Arc<Buffer> {
+        self.counters.clone()
+    }
+
+    /// Liste des blocs actifs (`packBlock`).
+    pub fn active_blocks(&self) -> Arc<Buffer> {
+        self.active_blocks.clone()
     }
 
     /// Plafond du monde pour lequel les buffers sont dimensionnés.
@@ -179,13 +189,15 @@ impl BlockComputePass {
     /// Peut être rappelée pour un autre chunk : elle attend que les passes précédentes en
     /// aient fini avec les buffers. Leurs résultats sont alors écrasés. Sans barrière
     /// après : elle dépend de qui lit.
+    ///
+    /// Renvoie la description du chunk, à passer telle quelle aux passes suivantes.
     pub fn record(
         &self,
         cb: vk::CommandBuffer,
         coord: IVec2,
         grid: &HeightGridSpec,
         grid_start: u32,
-    ) {
+    ) -> ChunkPushConstants {
         use vk::{AccessFlags2 as Access, PipelineStageFlags2 as Stage};
         let device = &self.context.device;
 
@@ -236,6 +248,7 @@ impl BlockComputePass {
         let groups = (push.blocks_per_side as u32).div_ceil(WORKGROUP_SIZE);
         self.active_blocks_pass
             .dispatch(cb, None, &push, UVec3::new(groups, groups, 1));
+        push
     }
 
     fn push_constants(

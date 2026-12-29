@@ -6,9 +6,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec2Swizzles, Vec3};
 use std::mem::offset_of;
 
-/// ⚠ Disposition partagée avec les shaders (entrées de `terrain.slang`, puis le mailleur
-/// GPU, qui écrira ces sommets). Côté Slang, `pos` devra être trois `float` : un `float3`
-/// s'aligne sur 16 octets en std430 et porterait le sommet à 32.
+/// ⚠ Disposition partagée avec les shaders : entrées de `rendering/terrain.slang`, et
+/// `terrain/lib/terrain_vertex.slang` pour le mailleur GPU, qui écrit ces sommets.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct TerrainVertex {
