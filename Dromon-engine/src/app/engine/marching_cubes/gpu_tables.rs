@@ -10,7 +10,7 @@ const ENTRIES_PER_WORD: usize = 8;
 /// arêtes, et la seizième entrée de [`TRI_TABLE`] vaut toujours -1.
 const TRIANGLE_COUNT_ENTRY: usize = 15;
 
-/// ⚠ Disposition à synchroniser avec le miroir Slang du mailleur GPU.
+/// ⚠ Disposition synchronisée avec `terrain/lib/marching_cubes_tables.slang`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct GpuMarchingCubesTables {

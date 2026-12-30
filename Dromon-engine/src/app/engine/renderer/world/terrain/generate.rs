@@ -77,6 +77,7 @@ impl World {
             self.descriptor_handler.world_maps_descriptor_set_layout,
             config,
             terrain.source.macro_map().shape(),
+            self.static_buffers.marching_cubes_tables.clone(),
         )?);
         self.ensure_materials()?;
         self.terrain = Some(terrain);

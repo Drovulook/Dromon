@@ -3,7 +3,7 @@
 //!
 //! Vocabulaire (nœud, arête, bloc) : `terrain/lib/chunk_blocks.slang`.
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use ash::vk;
 use std::sync::Arc;
 
@@ -22,12 +22,11 @@ const VERTICES_BINDING: u32 = 3;
 const EDGE_VERTICES_BINDING: u32 = 4;
 
 /// ⚠ = `MAX_VERTICES` de `terrain_vertices.slang`. Provisoire : à régler d'après les mesures.
-const MAX_VERTICES: u32 = 65536;
-const NODES_PER_BLOCK: u32 = (BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE) as u32;
+pub(super) const MAX_VERTICES: u32 = 65536;
+/// Aussi le nombre de threads d'un groupe dans les passes par bloc (sommets, triangles).
+pub(super) const NODES_PER_BLOCK: u32 = (BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE) as u32;
 /// ⚠ = `EDGES_PER_BLOCK` de `chunk_blocks.slang` : une arête par nœud et par axe.
 const EDGES_PER_BLOCK: u32 = 3 * NODES_PER_BLOCK;
-/// ⚠ Threads d'un groupe de `terrain_vertices.slang` : un par nœud du bloc.
-const WORKGROUP_THREADS: u32 = NODES_PER_BLOCK;
 
 /// Calcul des sommets : pipeline et buffers de sortie, dimensionnés pour **un** chunk et
 /// réutilisés de chunk en chunk.
@@ -41,30 +40,18 @@ pub(crate) struct VertexComputePass {
     active_blocks: Arc<Buffer>,
     /// Sommets du chunk ([`MAX_VERTICES`] `TerrainVertex`), dans un ordre quelconque.
     vertices: Buffer,
-    /// Arête d'un bloc actif → indice de son sommet ([`EDGES_PER_BLOCK`] par bloc).
-    edge_vertices: Buffer,
+    /// Arête d'un bloc actif → indice de son sommet ([`EDGES_PER_BLOCK`] par bloc). Partagé
+    /// avec la passe des triangles.
+    edge_vertices: Arc<Buffer>,
 }
 
 impl VertexComputePass {
-    /// `heights` : le buffer de hauteurs que lit aussi `blocks`. Erreur si le GPU n'accepte
-    /// pas des groupes de [`WORKGROUP_THREADS`] threads.
+    /// `heights` : le buffer de hauteurs que lit aussi `blocks`.
     pub fn new(
         context: &Arc<RenderingContext>,
         heights: &Buffer,
         blocks: &BlockComputePass,
     ) -> Result<VertexComputePass> {
-        // Vulkan n'en garantit que 128. La taille par axe (8) est toujours acceptée.
-        let max_threads = context
-            .physical_device
-            .properties
-            .limits
-            .max_compute_work_group_invocations;
-        ensure!(
-            max_threads >= WORKGROUP_THREADS,
-            "GPU non pris en charge par le mailleur du terrain : {max_threads} threads par \
-             groupe de calcul au plus, il en faut {WORKGROUP_THREADS}"
-        );
-
         let vertices_pass = ComputePass::new(
             context,
             &load_spirv("terrain_vertices.spv")?,
@@ -105,8 +92,13 @@ impl VertexComputePass {
             counters,
             active_blocks,
             vertices,
-            edge_vertices,
+            edge_vertices: Arc::new(edge_vertices),
         })
+    }
+
+    /// Arête (`edgeIndex`) → indice de son sommet.
+    pub fn edge_vertices(&self) -> Arc<Buffer> {
+        self.edge_vertices.clone()
     }
 
     /// Enregistre le calcul des sommets du chunk que `BlockComputePass::record` vient de
@@ -140,11 +132,11 @@ impl VertexComputePass {
             (Stage::COMPUTE_SHADER, Access::SHADER_STORAGE_READ),
         );
         // Chunk précédent terminé, avant d'écraser ses sommets.
-        for buffer in [&self.vertices, &self.edge_vertices] {
+        for buffer in [self.vertices.buffer, self.edge_vertices.buffer] {
             buffer_barrier(
                 device,
                 cb,
-                buffer.buffer,
+                buffer,
                 (Stage::COMPUTE_SHADER, Access::SHADER_STORAGE_WRITE),
                 (Stage::COMPUTE_SHADER, Access::SHADER_STORAGE_WRITE),
             );

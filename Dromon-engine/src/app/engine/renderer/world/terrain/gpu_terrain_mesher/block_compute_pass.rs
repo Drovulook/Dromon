@@ -97,12 +97,13 @@ pub(crate) struct BlockComputePass {
     active_blocks_pass: ComputePass,
     /// Celui de `HeightComputePass`, en copropriété : le descriptor set le référence.
     heights: Arc<Buffer>,
-    /// Un [`ChunkMeshCounters`]. Partagé avec les passes suivantes, comme `active_blocks`.
+    /// Un [`ChunkMeshCounters`]. Partagé avec les passes suivantes, comme `active_blocks` et
+    /// `block_slots`.
     counters: Arc<Buffer>,
     /// Numéro → position des blocs actifs ([`MAX_BLOCKS`]).
     active_blocks: Arc<Buffer>,
     /// Position → numéro, pour tous les blocs du chunk.
-    block_slots: Buffer,
+    block_slots: Arc<Buffer>,
     /// Plafond du monde (voxels).
     max_height: u32,
 }
@@ -162,7 +163,7 @@ impl BlockComputePass {
             heights,
             counters: Arc::new(counters),
             active_blocks: Arc::new(active_blocks),
-            block_slots,
+            block_slots: Arc::new(block_slots),
             max_height,
         })
     }
@@ -175,6 +176,11 @@ impl BlockComputePass {
     /// Liste des blocs actifs (`packBlock`).
     pub fn active_blocks(&self) -> Arc<Buffer> {
         self.active_blocks.clone()
+    }
+
+    /// Position (`blockIndex`) → numéro du bloc, ou `NO_BLOCK`.
+    pub fn block_slots(&self) -> Arc<Buffer> {
+        self.block_slots.clone()
     }
 
     /// Plafond du monde pour lequel les buffers sont dimensionnés.

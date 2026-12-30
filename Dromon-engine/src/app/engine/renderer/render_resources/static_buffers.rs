@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 /// N'y ranger que ce qui ne dépend d'aucun réglage : rien ici n'est renvoyé au hot reload.
 pub(crate) struct StaticBuffers {
-    /// Un [`GpuMarchingCubesTables`], lu par les compute shaders du mailleur.
-    pub marching_cubes_tables: Buffer,
+    /// Un [`GpuMarchingCubesTables`], lu par les compute shaders du mailleur, qui en garde
+    /// une copropriété : son descriptor set le référence.
+    pub marching_cubes_tables: Arc<Buffer>,
 }
 
 impl StaticBuffers {
@@ -50,7 +51,7 @@ impl StaticBuffers {
         })?;
         // Copie exécutée : le staging est détruit ici.
         Ok(StaticBuffers {
-            marching_cubes_tables,
+            marching_cubes_tables: Arc::new(marching_cubes_tables),
         })
     }
 }
